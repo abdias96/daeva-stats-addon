@@ -104,6 +104,11 @@ sent or looked up.
   first change came with a kill, a death or an assist, the record shows "?" for it:
   how much it earned or cost is not known. Switching the plugin on while the app
   runs loses nothing: it gets the totals the app saw before.
+- **A "?" after a change of map:** when the ranking points your own record brings
+  onto a map differ from the total the plugin held, it cannot tell which is right,
+  so the next record shows "?" rather than the difference between them. The record
+  after that is priced again. Nor does a record ever show a change of more than a
+  million points either way: it shows "?" instead.
 - **The session's points** are the sum of its records' points, so the figures at the
   top and the records under them agree.
 
@@ -147,7 +152,8 @@ and saves as you go.
 ## For developers
 
 The rules are in this plugin's [`AGENTS.md`](AGENTS.md). `aion2meter-replay --pvp`
-prints each record as the plugin made it, with its points ("?" for a change that came
-before any total), then the session's tally;
+prints each record as the plugin made it, with its points ("?" for a change whose
+size is not known: before any total, after an own record that said otherwise, or of
+more than a million), then the session's tally;
 `--events` prints each death the game announced (`killed`), each change of ranking
 points (`rp`) and Abyss Points (`ap`), and `rank`, `level` and `il` on player records.

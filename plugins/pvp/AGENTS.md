@@ -118,6 +118,23 @@ player's name and legion). Read so:
     (`Pipeline::keep_for_pvp`), and hands them over as it is switched on, its
     session starting then (`reset(now)`). Without them, the first kill or death
     after the switch showed no points.
+- **An own record that says other ranking points than those held prices nothing.**
+  Its figure is found after a tag (`read_ranking_points`), not read whole as `73 e2`
+  is, and a figure misread there and a change the game sent no `73 e2` for look the
+  same. The total becomes the record's, but the next change with a record is not
+  known (`m_rp_doubted`, "?"), and its `73 e2` gives the total again.
+  - **Why:** a first kill after a map change showed more than +10,000,000 ranking
+    points (2026-12-13, the user; no capture). Its change is its `73 e2` less the
+    total held, which on a new map is the figure its own record set, unless a
+    change came first. No capture has an own record that disagreed with the `73 e2`
+    before it (the repository's Unknowns).
+  - **Where they agree** (every own record of the captures), nothing changes.
+  - **The first total of all** has nothing to disagree with: the record's figure
+    is then the base, as before.
+- **A change past `kMaxPointsChange` (1,000,000) either way is not known,** of
+  either total: no kill, death or assist is believed to pay that much (the
+  captures' largest was 5,289), so the two totals compared were not both the local
+  player's live one. The total still moves to it.
 - **A change goes to a record:** the oldest of the `kPointsWindow` (1 s) before it
   that has none of that kind yet. In every capture the notice came first and the
   change in the same instant: the PvP capture's death −1,000, its assist +5,289 and
@@ -193,7 +210,10 @@ player's name and legion). Read so:
 killer or victim), `tests/test_player_book.cpp` (the book, transformations included)
 and `tests/test_parser.cpp` (`04 8d`, `73 e2`,
 `ab ff`, a record's rank and levels). To check a capture:
-`aion2meter-replay <capture> --pvp --anonymize`. The captures gave:
+`aion2meter-replay <capture> --pvp --anonymize`. For a figure that looks wrong,
+`--events --anonymize` lines up what it came from: each own record's figure
+(`identity own ... rp`), each `73 e2` total (`rp`), each map load (`map`) and each
+notice (`killed`). The captures gave:
 
 | Capture | Records |
 |---|---|

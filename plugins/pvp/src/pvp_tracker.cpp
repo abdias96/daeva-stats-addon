@@ -24,8 +24,12 @@ void PvpTracker::on_event(const proto::ParsedEvent& event) {
             if constexpr (std::is_same_v<T, proto::Identity>) {
                 const game::BookChange change = m_book.on_identity(e, connection, ts);
                 follow_book(change);
-                // The total as they enter a map: no change of its own.
+                // The total as they enter a map: no change of its own. Found by a tag,
+                // not read whole as 73 e2 is: where it says other than the total held,
+                // a misread and a change the game sent no 73 e2 for look the same, and
+                // the next change is priced from neither.
                 if (!change.ignored && e.own && e.ranking_points != 0) {
+                    if (m_has_rp && e.ranking_points != m_rp) m_rp_doubted = true;
                     m_rp = e.ranking_points;
                     m_has_rp = true;
                 }
@@ -274,34 +278,40 @@ PvpRecord* unpaired(std::deque<PvpRecord>& feed, Micros ts, Flag has, Flag unkno
     return oldest;
 }
 
+/// Gives the record `r` (none: nullptr) the change from `held` to `total`, or marks
+/// it changed by as much as is not known: where `held` is no total to go from
+/// (`known` false), or past PvpTracker::kMaxPointsChange. Returns what it adds to the
+/// session's points.
+int64_t pay(PvpRecord* r, bool known, uint64_t held, uint64_t total, bool PvpRecord::*has, int64_t PvpRecord::*points,
+            bool PvpRecord::*unknown) {
+    if (r == nullptr || (known && total == held)) return 0;
+    const int64_t change = static_cast<int64_t>(total) - static_cast<int64_t>(held);
+    if (!known || change > PvpTracker::kMaxPointsChange || change < -PvpTracker::kMaxPointsChange) {
+        r->*unknown = true;
+        return 0;
+    }
+    r->*has = true;
+    r->*points = change;
+    return change;
+}
+
 } // namespace
 
 void PvpTracker::on_ranking_points(uint64_t total, Micros ts) {
     PvpRecord* r = unpaired(m_feed, ts, &PvpRecord::has_ranking_points, &PvpRecord::ranking_points_unknown);
-    if (!m_has_rp) {
-        // Started mid-map: the record changed a total never seen, by as much as is not
-        // known.
-        if (r != nullptr) r->ranking_points_unknown = true;
-    } else if (total != m_rp && r != nullptr) {
-        const int64_t change = static_cast<int64_t>(total) - static_cast<int64_t>(m_rp);
-        r->has_ranking_points = true;
-        r->ranking_points = change;
-        m_rp_gained += change;
-    }
+    // Started mid-map, the record changed a total never seen; after the own record
+    // said another, one in doubt. By as much as is not known, either way.
+    m_rp_gained += pay(r, m_has_rp && !m_rp_doubted, m_rp, total, &PvpRecord::has_ranking_points,
+                       &PvpRecord::ranking_points, &PvpRecord::ranking_points_unknown);
     m_rp = total;
     m_has_rp = true;
+    m_rp_doubted = false;
 }
 
 void PvpTracker::on_abyss_points(uint64_t total, uint64_t cap, Micros ts) {
     PvpRecord* r = unpaired(m_feed, ts, &PvpRecord::has_abyss_points, &PvpRecord::abyss_points_unknown);
-    if (!m_has_ap) {
-        if (r != nullptr) r->abyss_points_unknown = true;
-    } else if (total != m_ap && r != nullptr) {
-        const int64_t change = static_cast<int64_t>(total) - static_cast<int64_t>(m_ap);
-        r->has_abyss_points = true;
-        r->abyss_points = change;
-        m_ap_gained += change;
-    }
+    m_ap_gained += pay(r, m_has_ap, m_ap, total, &PvpRecord::has_abyss_points, &PvpRecord::abyss_points,
+                       &PvpRecord::abyss_points_unknown);
     m_ap = total;
     m_ap_cap = cap;
     m_has_ap = true;

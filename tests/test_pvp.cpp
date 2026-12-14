@@ -432,6 +432,76 @@ TEST_CASE(Pvp, AChangeBeforeAnyTotalIsOfASizeNotKnown) {
     TEST_ASSERT_EQ(snap.ranking_points_gained, int64_t{5'289});
 }
 
+TEST_CASE(Pvp, AnOwnRecordSayingOtherPointsLeavesTheNextChangeUnknown) {
+    Session s = open_world();
+    // A monster's: the total held is a 73 e2's.
+    s.feed(proto::RankingPoints{1'298'957}, 5);
+    // Another map, whose own record says the same: the next change is priced.
+    s.feed(proto::MapLoad{2, 21}, 10);
+    s.feed(own(1'298'957), 10.1);
+    s.feed(player(kFoe, "Zikel", 2), 11);
+    s.feed(hit(kMe, kFoe, kTemplarSkill, 1'000), 12);
+    s.feed(notice(kFoe, kMe, kTemplarSkill, "Ariel"), 13);
+    s.feed(proto::RankingPoints{1'300'002}, 13);
+    TEST_ASSERT_EQ(s.t.snapshot().feed[0].ranking_points, int64_t{1'045});
+    // Another server, whose own record says other than the total held: a figure
+    // misread there and a change the game sent no 73 e2 for would look the same.
+    s.connection = 3;
+    s.feed(proto::MapLoad{1, kMap}, 20);
+    s.feed(own(1'250'000), 20.1);
+    // The total shown is the record's until a 73 e2 gives it again.
+    TEST_ASSERT_EQ(s.t.snapshot().ranking_points, uint64_t{1'250'000});
+    s.feed(player(kFoe, "Zikel", 2), 21);
+    s.feed(hit(kMe, kFoe, kTemplarSkill, 1'000), 22);
+    s.feed(notice(kFoe, kMe, kTemplarSkill, "Ariel"), 23);
+    s.feed(proto::RankingPoints{1'301'047}, 23);
+    PvpSnapshot snap = s.t.snapshot();
+    TEST_ASSERT_EQ(snap.kills, 2u);
+    TEST_ASSERT_FALSE(snap.feed[0].has_ranking_points);
+    TEST_ASSERT(snap.feed[0].ranking_points_unknown);
+    TEST_ASSERT_EQ(snap.ranking_points_gained, int64_t{1'045});
+    TEST_ASSERT_EQ(snap.ranking_points, uint64_t{1'301'047});
+    // The 73 e2 gave the total again: the next change is priced from it.
+    s.feed(player(kOtherFoe, "Triniel", 2), 30);
+    s.feed(hit(kMe, kOtherFoe, kTemplarSkill, 1'000), 31);
+    s.feed(notice(kOtherFoe, kMe, kTemplarSkill, "Ariel"), 32);
+    s.feed(proto::RankingPoints{1'302'092}, 32);
+    snap = s.t.snapshot();
+    TEST_ASSERT_EQ(snap.feed[0].ranking_points, int64_t{1'045});
+    TEST_ASSERT_EQ(snap.ranking_points_gained, int64_t{2'090});
+}
+
+TEST_CASE(Pvp, AChangeNoRecordCouldMakeIsOfASizeNotKnown) {
+    // A first kill after a map change showed more than +10,000,000 ranking points
+    // (2026-12-13).
+    Session s = open_world();
+    s.feed(hit(kMe, kFoe, kTemplarSkill, 1'000), 10);
+    s.feed(notice(kFoe, kMe, kTemplarSkill, "Ariel"), 11);
+    s.feed(proto::RankingPoints{1'298'955 + 10'500'000}, 11);
+    s.feed(proto::AbyssPoints{409'152 + 1'500'000, 3'500'000}, 11);
+    PvpSnapshot snap = s.t.snapshot();
+    TEST_ASSERT_FALSE(snap.feed[0].has_ranking_points);
+    TEST_ASSERT(snap.feed[0].ranking_points_unknown);
+    TEST_ASSERT_FALSE(snap.feed[0].has_abyss_points);
+    TEST_ASSERT(snap.feed[0].abyss_points_unknown);
+    TEST_ASSERT_EQ(snap.ranking_points_gained, int64_t{0});
+    TEST_ASSERT_EQ(snap.abyss_points_gained, int64_t{0});
+    // The total still moves: a second change in the same instant is no record's, and
+    // a later one is priced from it.
+    s.feed(proto::RankingPoints{1'300'000}, 11.1);
+    snap = s.t.snapshot();
+    TEST_ASSERT(snap.feed[0].ranking_points_unknown);
+    TEST_ASSERT_EQ(snap.ranking_points, uint64_t{1'300'000});
+    s.feed(player(kOtherFoe, "Triniel", 2), 20);
+    s.feed(hit(kMe, kOtherFoe, kTemplarSkill, 1'000), 21);
+    s.feed(notice(kOtherFoe, kMe, kTemplarSkill, "Ariel"), 22);
+    s.feed(proto::RankingPoints{1'300'000 + PvpTracker::kMaxPointsChange}, 22);
+    snap = s.t.snapshot();
+    // Up to the bound, a change is believed.
+    TEST_ASSERT_EQ(snap.feed[0].ranking_points, PvpTracker::kMaxPointsChange);
+    TEST_ASSERT_EQ(snap.ranking_points_gained, PvpTracker::kMaxPointsChange);
+}
+
 TEST_CASE(Pvp, AnExchangeIsTheMapsAndTheConnections) {
     Session s = open_world();
     s.feed(hit(kMe, kFoe, kTemplarSkill, 1'000), 10);

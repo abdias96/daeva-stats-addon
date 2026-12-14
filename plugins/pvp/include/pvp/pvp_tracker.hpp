@@ -72,9 +72,10 @@ struct PvpRecord {
     int64_t ranking_points{0};
     bool has_abyss_points{false};
     int64_t abyss_points{0};
-    /// A change came with it before the total it changed was known (the plugin
-    /// started mid-map: the game sends the totals only as the local player enters a
-    /// map and after a change), so how much it earned or cost is not known.
+    /// A change came with it, by how much is not known: it came before any total (the
+    /// plugin started mid-map: the game sends the totals only as the local player
+    /// enters a map and after a change), after the local player's own record said
+    /// other ranking points than those held, or past PvpTracker::kMaxPointsChange.
     bool ranking_points_unknown{false};
     bool abyss_points_unknown{false};
 
@@ -148,7 +149,10 @@ struct PvpSnapshot {
  *   that has none of that kind yet: the notice comes first, the points in the same
  *   instant in every capture. A change with no record (a monster, points spent)
  *   only moves the total. A first total, with no total before it, marks the record
- *   it came with as changed by as much as is not known.
+ *   it came with as changed by as much as is not known, and so do a total the own
+ *   record said otherwise of (it is found by a tag, not read whole as 73 e2 is: a
+ *   misread and a change never sent would look the same) and a change past
+ *   kMaxPointsChange.
  * - **The session** is since the plugin started or was last reset: reset() zeroes
  *   the tally and the feed, and keeps the book, the exchanges and the totals.
  *   Nothing is saved: switched off, the plugin forgets everything.
@@ -166,6 +170,13 @@ public:
     /// How long after a record a change of points may come and be its: in the same
     /// instant in every capture.
     static constexpr Micros kPointsWindow = 1 * kMicrosPerSecond;
+    /// The most one record is believed to change a total by, either way. The
+    /// captures' largest was 5,289 (an assist); a kill pays more for a higher-ranked
+    /// victim, by how much is not known, but nowhere near this. Past it, the two
+    /// totals compared are taken not to have both been the local player's live
+    /// one, and the record shows its change as not known: a first kill after a map
+    /// change showed more than +10,000,000 ranking points (2026-12-13).
+    static constexpr int64_t kMaxPointsChange = 1'000'000;
     /// Most records the feed keeps.
     static constexpr size_t kMaxRecords = 100;
     /// Most exchanges and summons kept; a misread flood stops here.
@@ -232,6 +243,10 @@ private:
     int64_t m_ap_gained{0};
     bool m_has_rp{false};
     uint64_t m_rp{0};
+    /// The local player's own record said other ranking points than those held, and
+    /// m_rp is its figure: the next change is priced from neither, until a 73 e2
+    /// gives the total again.
+    bool m_rp_doubted{false};
     bool m_has_ap{false};
     uint64_t m_ap{0};
     uint64_t m_ap_cap{0};

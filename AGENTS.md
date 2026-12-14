@@ -600,6 +600,9 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
     capture's record after its death and assist, 723,948 in the same-faction Abyss
     capture's after its death. 1,500 on Oct 17, 1,007,840 on Nov 11, 1,298,955 on
     Nov 13, 2,562,734 on Nov 18, 724,058 on Nov 27.
+    - **Found, not read whole** as 73 e2 is: the PvP plugin prices no change from it
+      where it disagrees with the total the plugin held (plugins/pvp/AGENTS.md,
+      Points; Unknowns, below).
   - **The effects running on them** (`read_listed_effects`): both records list them,
     and no 2a 38 comes for what already runs as a player comes into view or onto a
     new map. A count u8, then per entry 2a 38's fields from its kind on: the kind
@@ -1139,6 +1142,17 @@ the three captures read as a point on their map):
 - **why the ranking points fell** from 2,562,734 on Nov 18 to 724,058 on Nov 27
   (Identity, above), with no capture between: a reset of the season, or a decay,
   perhaps;
+- **a first kill after a map change priced at more than +10,000,000 ranking points**
+  (the user, 2026-12-13; no capture). A record's change is its 73 e2 less the total
+  held, and after a map change that total is the own record's figure (Identity,
+  above), unless a change came first. So either the total held was far under the
+  live one, or that 73 e2 carried a total of over 10,000,000 that was not the local
+  player's. No capture has a kill
+  the Abyss paid for, nor an own record that disagreed with the 73 e2 before it.
+  The PvP plugin now prices no change across such a disagreement, nor one past a
+  million (plugins/pvp/AGENTS.md, Points). A capture of it would settle which: a
+  map change, then a kill, with `--events` lining up the own record's `rp` against
+  the 73 e2s';
 - **the Abyss rank's figure** (Identity, above): read off the season's list by count
   and order, and never held against a rank the game shows. Whether a record sent
   again after a player's rank changes carries the new one is not known either;

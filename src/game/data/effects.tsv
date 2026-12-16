@@ -6,7 +6,7 @@
 # tools/gen_icon_sheet.py packs for the app.
 #
 # Source: questlog.gg's status-effect database
-# (questlog.gg/aion-2/en/db/status-effects), retrieved 2026-11-25. English names as
+# (questlog.gg/aion-2/en/db/status-effects), retrieved 2026-12-16. English names as
 # the site lists them. Regenerate with tools/gen_effect_table.py.
 100	Stun	other
 101	Trigger Activation	other
@@ -1520,6 +1520,7 @@
 27004081	Sweet Honey Cookie	item	Icon_Item_SUL_Event_Food_01
 27004091	White Dessert	item	Icon_Item_Usable_Food_Event_A_r_004
 27004101	Lovely Lollipop	item	Icon_Item_Usable_Food_Event_A_r_015
+27004131	Grilled Turkey	item	Icon_Item_Usable_Food_Event_A_r_014
 27004151	Halloween Candy	item	Icon_Item_Usable_Food_Event_A_r_006
 27004161	Halloween Cookie	item	Icon_Item_Usable_Food_Event_A_r_005
 27005011	Day of Deception	other

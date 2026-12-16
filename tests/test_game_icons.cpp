@@ -13,14 +13,12 @@ TEST_CASE(GameIcons, EachClassOnGlobalHasItsEmblem) {
     std::vector<int> seen;
     for (const auto cls : {game::AionClass::Gladiator, game::AionClass::Templar, game::AionClass::Assassin,
                            game::AionClass::Ranger, game::AionClass::Sorcerer, game::AionClass::Spiritmaster,
-                           game::AionClass::Cleric, game::AionClass::Chanter}) {
+                           game::AionClass::Cleric, game::AionClass::Chanter, game::AionClass::Brawler}) {
         const int slot = class_icon(cls);
         TEST_ASSERT(slot != kNoIcon);
         for (const int other : seen) TEST_ASSERT(slot != other);
         seen.push_back(slot);
     }
-    // The Brawler is not on Global, and its emblem is not in the party style.
-    TEST_ASSERT_EQ(class_icon(game::AionClass::Brawler), kNoIcon);
     TEST_ASSERT_EQ(class_icon(game::AionClass::Unknown), kNoIcon);
 }
 

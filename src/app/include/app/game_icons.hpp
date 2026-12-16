@@ -18,7 +18,7 @@ namespace aion2::app {
 /// (AGENTS.md, Passive only). An icon is a slot in that sheet.
 inline constexpr int kNoIcon = -1;
 
-/// The class's emblem, or kNoIcon: Unknown and Brawler have none.
+/// The class's emblem, or kNoIcon: Unknown has none.
 [[nodiscard]] int class_icon(game::AionClass cls) noexcept;
 /// The skill's icon: the one of the row that names it (game::skill_key), so a
 /// variant shows its skill's icon. kNoIcon for a code without one: a monster's

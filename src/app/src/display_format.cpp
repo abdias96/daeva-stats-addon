@@ -21,8 +21,7 @@ constexpr Rgb hex(uint32_t rgb) noexcept {
 } // namespace
 
 /// The game's own: each class's party emblem (game_icons), in the bright tone it
-/// reads in on a dark background, as tools/gen_icon_sheet.py samples it. The
-/// Brawler has no such emblem yet and keeps a red of its own.
+/// reads in on a dark background, as tools/gen_icon_sheet.py samples it.
 Rgb class_color(game::AionClass cls) noexcept {
     switch (cls) {
         case game::AionClass::Gladiator: return hex(0x6EB7C9);
@@ -33,7 +32,7 @@ Rgb class_color(game::AionClass cls) noexcept {
         case game::AionClass::Spiritmaster: return hex(0xC060C1);
         case game::AionClass::Cleric: return hex(0xE3CA77);
         case game::AionClass::Chanter: return hex(0xE1A359);
-        case game::AionClass::Brawler: return {0.88f, 0.36f, 0.32f};
+        case game::AionClass::Brawler: return hex(0xC72D32);
         case game::AionClass::Unknown: break;
     }
     return colors::Unknown;

@@ -114,7 +114,7 @@ namespace {
 struct RowPlan {
     const combat_power::PowerRow* row{nullptr};
     bool target{false};
-    /// The name as drawn: a class with no emblem (the Brawler) keeps its letters.
+    /// The name as drawn: a class with no emblem keeps its letters.
     std::string label;
     /// Their rank's name and gear score; "" for one not known, or with the layout's
     /// rank_and_gear_score off.

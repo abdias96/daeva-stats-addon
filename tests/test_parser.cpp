@@ -633,6 +633,22 @@ TEST_CASE(Parser, SpawnCarriesItsNpcCodeAfterTheMask) {
     TEST_ASSERT_EQ(s.max_hp, uint64_t{119'700});
 }
 
+TEST_CASE(Parser, SpawnReadsTheCodeSeason2MovedTwoBytesOn) {
+    // Read where it was, the first fight of Season 2 was against "NPC #947257344".
+    PacketParser p;
+    SpawnSpec mob;
+    mob.kind = 0x05;
+    mob.npc_code = 2'701'430;
+    mob.season2_gap = true;
+    mob.cur_hp = 337'500;
+    mob.max_hp = 337'500;
+    const auto& s = only<Spawn>(parse_one(p, opcode::Spawn, spawn_body(mob)));
+    TEST_ASSERT_EQ(s.npc_code, 2'701'430u);
+    TEST_ASSERT(s.has_hp);
+    TEST_ASSERT_EQ(s.max_hp, uint64_t{337'500});
+    TEST_ASSERT_NEAR(s.x, 1024.5f, 1e-3f);
+}
+
 TEST_CASE(Parser, SpawnAimedAtAPlayerNamesThemBeforeItsCode) {
     // The second capture's traps: kind 1C, a mask of 1C 00 01, the trapped player's
     // name, then the code. Read as the code, the name's first bytes made

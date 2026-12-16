@@ -96,7 +96,7 @@ void draw_rows(const meter::FightSummary& f, const OverlaySettings& s, float sca
         char rank_buf[8];
         std::snprintf(rank_buf, sizeof(rank_buf), "%d", shown.rank);
         const int icon = class_icon(row.cls);
-        // A class with no emblem (the Brawler) keeps its letters.
+        // A class with no emblem keeps its letters.
         std::string label = row.name;
         if (icon == kNoIcon && row.cls != game::AionClass::Unknown) {
             label = std::string(game::class_short(row.cls)) + " " + label;

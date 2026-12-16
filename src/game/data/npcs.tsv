@@ -1,15 +1,16 @@
 # AION 2 monster and NPC names by npc code, the u32 a spawn (41 36) carries
 # after its mask. Every mob spawn in the first capture carried one of these.
 #
-# Sources, retrieved 2026-11-25: questlog.gg's NPC database
+# Sources, retrieved 2026-12-16: questlog.gg's NPC database
 # (questlog.gg/aion-2/en/db/npcs), every difficulty's id of a boss and the
 # mechanics and summons among them; and aion2.app's monster and NPC lists
 # (aion2.app/db/monsters, aion2.app/db/npcs) for the ids questlog.gg does not
 # list. metabot.gg, read from the client on its own, gives the same ids for the
 # bosses compared (2310601 Atiel, 2301014 Eternal Ludra). A name can have
 # several ids, one per level or difficulty. A developer's identifier
-# (Test_D1_DQ_Seal4_Buff) is no name and is left out. Regenerate with
-# tools/gen_npc_table.py.
+# (Test_D1_DQ_Seal4_Buff) is no name and is left out, and so is a name
+# questlog.gg has spread over ids that are not that NPC (MISAPPLIED): those ids
+# keep the name they had. Regenerate with tools/gen_npc_table.py.
 2000000	Punching Bag
 2000001	Punching Bag
 2000002	Draconute Ranger
@@ -8756,6 +8757,9 @@
 2921390	Kapu
 2921391	Sword of Judgment
 2921392	Gargaum
+2921400	Snipe Test Subject
+2921401	Snipe Test Subject
+2921402	Firebomb Rain
 2921406	Vakron's Thorn Root
 2921407	Eternal Gartua
 2921408	Eternal Gartua
@@ -11047,6 +11051,15 @@
 2959435	Villager
 2959491	Halloween Pumpkin Coin Trader
 2959492	Halloween Pumpkin Coin Trader
+2959493	Record Keeper
+2959494	Torukiki
+2959495	Carpentry Merchant
+2959496	Tobikhi
+2959506	Event Emcee
+2959507	1-Year Anniversary Cake
+2959508	1-Year Anniversary Cake
+2959509	Anniversary Coin Trader
+2959510	Anniversary Coin Trader
 2960001	Phazkhi
 2965101	Ambushed Shugo Merchant
 2965102	First Shugo
@@ -11634,6 +11647,8 @@
 2980307	Lieutenant Hebran
 2980308	Lieutenant Hebran
 2980309	Lieutenant Hebran
+2989000	Cute Little Snowman
+2989001	Cute Little Snowman
 2989249	Baresa
 2989250	Lavik
 2989251	Heath
@@ -11918,6 +11933,15 @@
 2989552	Research Team Member
 2989553	Research Team Member
 2989661	Halloween Pumpkin Coin Trader
+2989663	Record Keeper
+2989664	Koh
+2989665	Carpentry Merchant
+2989666	Bing
+2989677	Event Emcee
+2989678	1-Year Anniversary Cake
+2989679	1-Year Anniversary Cake
+2989680	Anniversary Coin Trader
+2989681	Anniversary Coin Trader
 2990000	Zumion Villager
 2990001	Refugee Child
 2990002	Refugee Child

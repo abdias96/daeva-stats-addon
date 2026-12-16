@@ -256,6 +256,21 @@ void read_identity_position(ByteReader r, Identity& id) {
     id.position = *at;
 }
 
+/// Where the npc code starts in `rest`, what follows a spawn's mask (and the name,
+/// when it has one). Until Season 2 that was its first byte. A spawn of 2026-12-16
+/// had two 00 bytes first: read as before, its code was 0x38760000, and 0x00293876
+/// (2701430, Modified Krao Guardian) two bytes on. Every code of npcs.tsv is under
+/// 2^24, so the first reading is kept whenever it is one, and the second is taken
+/// only when the first cannot be a code and it can.
+/// Known from one fight's record, not from a capture of the packet.
+size_t npc_code_at(std::span<const uint8_t> rest) noexcept {
+    constexpr size_t kSeason2Gap = 2;
+    const auto is_code = [](uint32_t code) { return code >= 0x10000 && code < 0x1000000; };
+    const auto code_at = [&](size_t at) { return ByteReader(rest.subspan(at)).u32le(); };
+    if (rest.size() < kSeason2Gap + 4 || is_code(code_at(0))) return 0;
+    return rest[0] == 0 && rest[1] == 0 && is_code(code_at(kSeason2Gap)) ? kSeason2Gap : 0;
+}
+
 std::optional<Spawn> read_spawn(std::span<const uint8_t> body) {
     ByteReader r(body);
     Spawn s;
@@ -272,6 +287,7 @@ std::optional<Spawn> read_spawn(std::span<const uint8_t> body) {
         s.aimed_at.assign(name.begin(), name.end());
         if (!is_character_name(s.aimed_at)) return std::nullopt;
     }
+    r.skip(npc_code_at(r.rest()));
     const size_t after_mask = r.pos();
     s.npc_code = r.u32le();
     if (!r.ok()) s.npc_code = 0;

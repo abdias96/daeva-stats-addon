@@ -14,7 +14,7 @@ Usage:
                                           rebuild the TSV from aion2.app's dungeon
                                           pages saved in DIR (one <name>.html each)
                                           and questlog.gg's dungeon records (one
-                                          <id>.json each, database.getDungeon)
+                                          <id>.json each, dungeon.get)
 
 The map load carries questlog.gg's `mapId`, which is not always the instance's id
 that aion2.app's pages give (Citadel of the Fallen Daeva's tiers are 600151 to
@@ -131,7 +131,7 @@ def read_maps(path):
 
 def read_questlog(folder):
     """{instance id: record} from questlog.gg's dungeon records (*.json), each a
-    database.getDungeon answer."""
+    dungeon.get answer."""
     records = {}
     for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
         with open(path, encoding="utf-8") as f:

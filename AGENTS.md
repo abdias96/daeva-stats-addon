@@ -656,17 +656,22 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
       1 damage a hit. The game's window counts neither those hits nor their damage.
     - Read as the code, the name's first bytes made "NPC #1818840325" and the like.
   - **Npc code:** the u32 after the mask, or after the name. Names come from `src/game/data/npcs.tsv`
-    (questlog.gg's 13,557 NPCs, 12,644 of them named, and one more of aion2.app's;
-    metabot.gg agrees on the bosses compared): seven digits, 2,000,000 to 2,990,928,
-    one id per level or difficulty.
+    (questlog.gg's 13,559 NPCs, 12,693 of them named, less 48 it misnames, and one
+    more of aion2.app's; metabot.gg agrees on the bosses compared): seven digits,
+    2,000,000 to 2,990,928, one id per level or difficulty.
     - **questlog.gg's list, the user's call (2026-11-24).** aion2.app's lists (11,281)
       give one id per boss, mostly its Conquest tier's: Ludra's Easy tier (2301030
       to 2301038) showed as "NPC #2301038". Nor did they list the boss mechanics and
       summons (2,920,xxx) the captures carry. Where both named an id they agreed but
       for a hyphen ("Grudge-Bearing") and one word ("Tundra Lagur").
-    - **913 of questlog.gg's are developers' identifiers**
+    - **866 of questlog.gg's are developers' identifiers**
       (`M_Summon_Kashapa_01_V01_018`, `Test_D1_DQ_Seal4_Buff`): no name to show,
       left out, so they read "NPC #code".
+    - **It misnames 48** (2026-12-16): its 2026-11-27 update called 54 ids
+      "Terminator Bargott", where the list had 6. The rest are summons it named
+      otherwise, or gave an identifier, before: three still carry Tyrant Tassin's
+      portrait. The import passes over such a name (`MISAPPLIED`), and an id keeps
+      the name it had.
     - A query of its list returns at most 1,000; the skill `after-game-patch` splits
       it by name prefix.
     - Checked against the first capture: all 10 mob spawns carried a listed code
@@ -1163,6 +1168,12 @@ the three captures read as a point on their map):
   again after a player's rank changes carries the new one is not known either;
 - **key 551 of the record's stats** (Levels, above): -3000 in every record, and the
   stats before it (205, 206, 208, 214) not read.
+- **Season 2** (Global, 2026-12-16: the Brawler, a balance pass for every class, the
+  Abyss ranking in two six-week halves): no capture since it, so whether it moved an
+  opcode or a layout is not known (skill `after-game-patch`). Its dungeons were in the
+  sites' data before it opened (Cradle of Nihility, Submerged Life Temple, Dying
+  Dramata's Nest, the Stormslumber Snowfield battleground among them), and whether
+  the rank list (Abyss rank, above) is still Season 1's is not known.
 
 **The client's own files cannot fill in names.** They were checked on the Steam install
 in 2026-10.

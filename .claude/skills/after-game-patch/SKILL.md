@@ -38,13 +38,20 @@ fight with known hit numbers (README, "Recording a capture"). Put it in
 
 A patch can add or rename skills. Rows the meter cannot name read "Skill 12345678".
 
+questlog.gg's API is its site's own, and it moves: on 2026-12-16 its
+`api/trpc/database.getSkills` and the rest became `api/database/trpc/skill.list`,
+`skill.get`, `npc.list`, `status-effect.list`, `dungeon.list`, `dungeon.get` and
+`item.list`, the inputs and answers unchanged. An answer of "No procedure found"
+means it moved again: open the site's list page in a browser and read the routes off
+its network requests.
+
 1. **Download the lists.** questlog.gg's skill list is the source (`pageCount` in a
    page says how many pages it has), and aion2.app's list pages give the skills it
    leaves out, into the same empty folder. Stop at aion2.app's first page that lists
    no skills:
    ```bash
    mkdir -p /tmp/skills
-   for p in $(seq 1 10); do curl -sSL -G -o /tmp/skills/questlog$p.json --data-urlencode "input={\"language\":\"en\",\"page\":$p}" "https://questlog.gg/aion-2/api/trpc/database.getSkills"; sleep 1; done
+   for p in $(seq 1 10); do curl -sSL -G -o /tmp/skills/questlog$p.json --data-urlencode "input={\"language\":\"en\",\"page\":$p}" "https://questlog.gg/aion-2/api/database/trpc/skill.list"; sleep 1; done
    for p in $(seq 1 12); do curl -sSL -o /tmp/skills/page$p.html "https://aion2.app/db/skills?page=$p"; sleep 1; done
    ```
 2. **Rebuild the table.** Run `python3 tools/gen_skill_table.py --import-pages /tmp/skills`.
@@ -57,7 +64,7 @@ A patch can add or rename skills. Rows the meter cannot name read "Skill 1234567
    section (the damage Theostones' hits, which neither site lists as skills) stays
    as it is. A patch that adds Theostones adds rows there by its rule
    (AGENTS.md, Skill codes), from questlog.gg's items
-   (`database.getItems` with `"searchTerm":"Theostone"`).
+   (`item.list` with `"searchTerm":"Theostone"`).
 3. **Check the diff.** Renamed rows are expected. A class whose codes stopped starting
    with its two digits (`class_of_skill`) is not, and means the codes were renumbered.
 4. **Rebuild the icons**, when an icon column changed, here or in `effects.tsv` (3b) (`make test`'s `check-icons`
@@ -83,7 +90,7 @@ list pages are drawn by script from one JSON list.
    buffs by name in both directions (25 pages of 40 each way cover up to 2,000):
    ```bash
    mkdir -p /tmp/effects && cd /tmp/effects
-   get() { curl -sSL -G -o "$1" --data-urlencode "input=$2" "https://questlog.gg/aion-2/api/trpc/database.getStatusEffects"; sleep 1; }
+   get() { curl -sSL -G -o "$1" --data-urlencode "input=$2" "https://questlog.gg/aion-2/api/database/trpc/status-effect.list"; sleep 1; }
    for p in $(seq 1 25); do get debuff$p.json "{\"language\":\"en\",\"page\":$p,\"mainCategory\":\"debuff\"}"; done
    for o in asc desc; do for p in $(seq 1 25); do get buff-$o$p.json "{\"language\":\"en\",\"page\":$p,\"sortBy\":\"name\",\"sortType\":\"$o\",\"mainCategory\":\"buff\"}"; done; done
    ```
@@ -117,9 +124,9 @@ missing.
    and difficulty:
    ```bash
    mkdir -p /tmp/dungeons/questlog
-   for p in $(seq 1 19); do curl -sSL -G -o /tmp/dungeons/questlog/list$p.json --data-urlencode "input={\"language\":\"en\",\"page\":$p}" "https://questlog.gg/aion-2/api/trpc/database.getDungeons"; sleep 0.5; done
+   for p in $(seq 1 19); do curl -sSL -G -o /tmp/dungeons/questlog/list$p.json --data-urlencode "input={\"language\":\"en\",\"page\":$p}" "https://questlog.gg/aion-2/api/database/trpc/dungeon.list"; sleep 0.5; done
    python3 -c 'import json,glob; [print(r["id"]) for f in glob.glob("/tmp/dungeons/questlog/list*.json") for r in json.load(open(f))["result"]["data"]["pageData"] if r.get("mainCategory") not in ("instancelayer","quest")]' > /tmp/dungeons/questlog/ids.txt
-   while read -r id; do curl -sSL -G -o "/tmp/dungeons/pages/$id.json" --data-urlencode "input={\"language\":\"en\",\"id\":\"$id\"}" "https://questlog.gg/aion-2/api/trpc/database.getDungeon"; sleep 0.3; done < /tmp/dungeons/questlog/ids.txt
+   while read -r id; do curl -sSL -G -o "/tmp/dungeons/pages/$id.json" --data-urlencode "input={\"language\":\"en\",\"id\":\"$id\"}" "https://questlog.gg/aion-2/api/database/trpc/dungeon.get"; sleep 0.3; done < /tmp/dungeons/questlog/ids.txt
    ```
 2. **Rebuild the table.** Run `python3 tools/gen_map_table.py --import-pages /tmp/dungeons/pages`.
    It rewrites `src/game/data/maps.tsv` above its `# By hand` line, and `map_table.inc`.
@@ -142,7 +149,7 @@ A patch can add monsters and NPCs. Ones the meter cannot name read "NPC #2345678
    where a prefix still holds more): about 1,300 queries, some 20 minutes:
    ```bash
    mkdir -p /tmp/npcs/questlog && cd /tmp/npcs/questlog
-   get() { curl -sSL -G -o "$1" --data-urlencode "input=$2" "https://questlog.gg/aion-2/api/trpc/database.getNpcs"; sleep 0.5; }
+   get() { curl -sSL -G -o "$1" --data-urlencode "input=$2" "https://questlog.gg/aion-2/api/database/trpc/npc.list"; sleep 0.5; }
    hits() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["result"]["data"]; print(sum(d["facetDistribution"].get("createdAt",{}).values()))' "$1"; }
    query() { printf '{"language":"en","page":%s,"mainCategory":"%s","searchTerm":"%s"}' "$3" "$1" "$2"; }
    crawl() {
@@ -191,7 +198,7 @@ plugin learns the skill's quickest reuse again.
    ```bash
    mkdir -p /tmp/cooldowns/list /tmp/cooldowns/pages
    python3 -c 'import json,glob; [print(r["id"]) for f in glob.glob("/tmp/skills/questlog*.json") for r in json.load(open(f))["result"]["data"]["pageData"]]' | sort -u > /tmp/cooldowns/questlog-ids.txt
-   while read -r id; do curl -sSL -G -o "/tmp/cooldowns/pages/$id.json" --data-urlencode "input={\"language\":\"en\",\"id\":\"$id\"}" "https://questlog.gg/aion-2/api/trpc/database.getSkill"; sleep 0.3; done < /tmp/cooldowns/questlog-ids.txt
+   while read -r id; do curl -sSL -G -o "/tmp/cooldowns/pages/$id.json" --data-urlencode "input={\"language\":\"en\",\"id\":\"$id\"}" "https://questlog.gg/aion-2/api/database/trpc/skill.get"; sleep 0.3; done < /tmp/cooldowns/questlog-ids.txt
    for c in Gladiator Templar Assassin Ranger Sorcerer Elementalist Cleric Chanter Fighter; do for p in 1 2; do curl -sSL -o "/tmp/cooldowns/list/$c-$p.html" "https://aion2.app/db/skills?class=$c&page=$p"; sleep 1; done; done
    grep -oh 'href="/db/skills/[0-9]*"' /tmp/cooldowns/list/*.html | grep -oE '[0-9]{8}' | sort -u | comm -23 - /tmp/cooldowns/questlog-ids.txt > /tmp/cooldowns/aion2app-ids.txt
    while read -r id; do curl -sSL -o "/tmp/cooldowns/pages/$id.html" "https://aion2.app/db/skills/$id"; sleep 1; done < /tmp/cooldowns/aion2app-ids.txt

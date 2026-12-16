@@ -1513,6 +1513,7 @@
 {27004081u, "Sweet Honey Cookie", EffectKind::Item},
 {27004091u, "White Dessert", EffectKind::Item},
 {27004101u, "Lovely Lollipop", EffectKind::Item},
+{27004131u, "Grilled Turkey", EffectKind::Item},
 {27004151u, "Halloween Candy", EffectKind::Item},
 {27004161u, "Halloween Cookie", EffectKind::Item},
 {27005011u, "Day of Deception", EffectKind::Unknown},

@@ -3,7 +3,7 @@
 # `dungeon` is one below it (game::is_dungeon). Every instance is marked but
 # Chaotic Reshanta's and the open world's events'.
 #
-# Sources, retrieved 2026-11-25: aion2.app's dungeon pages
+# Sources, retrieved 2026-12-16: aion2.app's dungeon pages
 # (aion2.app/db/dungeons/<name>), one row per difficulty tier with its tier's
 # name; and questlog.gg's dungeon records (questlog.gg/aion-2/en/db/dungeon/<id>),
 # which give each instance's map id and name every map aion2.app's pages do
@@ -284,12 +284,16 @@
 503004	Abyss Corridor	dungeon
 503005	Abyss Corridor	dungeon
 503006	Abyss Corridor	dungeon
+503007	Abyss Corridor	dungeon
+503010	Abyss Corridor	dungeon
 504001	Abyss Corridor	dungeon
 504002	Abyss Corridor	dungeon
 504003	Abyss Corridor	dungeon
 504004	Abyss Corridor	dungeon
 504005	Abyss Corridor	dungeon
 504006	Abyss Corridor	dungeon
+504007	Abyss Corridor	dungeon
+504010	Abyss Corridor	dungeon
 510001	Odyle Flight Frenzy
 510002	Beritra Air Raid
 510003	Jump Jump

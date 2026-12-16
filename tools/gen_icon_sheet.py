@@ -42,8 +42,7 @@ SITE = "https://aion2.app"
 PX = 40
 
 # game::AionClass in order, with the file aion2.app names its party-style emblem by.
-# Unknown and Brawler have none: the Brawler is not on Global, and its emblem is
-# not in the party style.
+# Unknown has none. The Brawler's came with Season 2 on Global (2026-12-16).
 CLASSES = [
     ("Unknown", None),
     ("Gladiator", "gladiator"),
@@ -54,7 +53,7 @@ CLASSES = [
     ("Elementalist", "spiritmaster"),
     ("Cleric", "cleric"),
     ("Chanter", "chanter"),
-    ("Brawler", None),
+    ("Brawler", "brawler"),
 ]
 
 # A skill's icon (ICON_GL_SKILL_003), or an item's, which a Theostone's hit takes.

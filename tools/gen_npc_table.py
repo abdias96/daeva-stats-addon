@@ -65,6 +65,14 @@ def item_lists(text):
 # with an underscore in it (Test_D1_DQ_Seal4_Buff, N_Invisible_Summon_DredgionB_01).
 IDENTIFIER = re.compile(r"[A-Za-z0-9]*_[A-Za-z0-9_]*")
 
+# Names questlog.gg has spread over ids that are not that NPC. Its 2026-11-27 update
+# named 54 ids "Terminator Bargott", 48 of them summons the TSV had under other names
+# or none: three still carry Tyrant Tassin's portrait (UT_256_MOB_Tasin_02), and the
+# TSV named them Tyrant Tassin, Afflicted Bakarma, Devouring Klawfly and the like.
+# For such a name questlog.gg's word is taken only where the TSV already gives it;
+# any other id keeps the TSV's name, or aion2.app's, or goes unnamed.
+MISAPPLIED = {"Terminator Bargott"}
+
 
 def read_questlog(folder):
     """({id: name}, the whole list's count) from questlog.gg's NPC list pages (*.json).
@@ -90,6 +98,7 @@ def read_questlog(folder):
 
 
 def import_pages(folder):
+    before = read_tsv(TSV) if os.path.exists(TSV) else {}
     questlog, total = read_questlog(folder)
     if not questlog:
         sys.exit(f"no questlog.gg NPC list pages (*.json) in {folder}")
@@ -130,9 +139,15 @@ def import_pages(folder):
     from_aion2app = len(rows)
     named_apart = []
     identifiers = 0
+    misapplied = 0
     for npc_id, name in questlog.items():
         if IDENTIFIER.fullmatch(name):
             identifiers += 1
+            continue
+        if name in MISAPPLIED and before.get(npc_id) != name:
+            misapplied += 1
+            if npc_id in before:
+                rows[npc_id] = before[npc_id]
             continue
         if npc_id in rows and rows[npc_id] != name:
             named_apart.append((npc_id, rows[npc_id], name))
@@ -141,9 +156,9 @@ def import_pages(folder):
         print(f"{npc_id}: {theirs!r} on aion2.app, {ours!r} on questlog.gg; took questlog.gg's",
               file=sys.stderr)
     only_aion2app = sum(1 for npc_id in rows if npc_id not in questlog)
-    print(f"{len(questlog) - identifiers} names from questlog.gg ({identifiers} identifiers "
-          f"left out), {only_aion2app} more from aion2.app's {from_aion2app}; "
-          f"{len(named_apart)} named apart")
+    print(f"{len(questlog) - identifiers - misapplied} names from questlog.gg ({identifiers} "
+          f"identifiers left out, {misapplied} misapplied names passed over), {only_aion2app} "
+          f"more from aion2.app's {from_aion2app}; {len(named_apart)} named apart")
     today = datetime.date.today().isoformat()
     with open(TSV, "w", encoding="utf-8", newline="\n") as f:
         f.write(
@@ -157,8 +172,9 @@ def import_pages(folder):
             "# list. metabot.gg, read from the client on its own, gives the same ids for the\n"
             "# bosses compared (2310601 Atiel, 2301014 Eternal Ludra). A name can have\n"
             "# several ids, one per level or difficulty. A developer's identifier\n"
-            "# (Test_D1_DQ_Seal4_Buff) is no name and is left out. Regenerate with\n"
-            "# tools/gen_npc_table.py.\n"
+            "# (Test_D1_DQ_Seal4_Buff) is no name and is left out, and so is a name\n"
+            "# questlog.gg has spread over ids that are not that NPC (MISAPPLIED): those ids\n"
+            "# keep the name they had. Regenerate with tools/gen_npc_table.py.\n"
         )
         for npc_id, name in sorted(rows.items()):
             f.write(f"{npc_id}\t{name}\n")

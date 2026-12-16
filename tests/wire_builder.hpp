@@ -425,6 +425,7 @@ struct SpawnSpec {
     uint8_t kind{0x10};
     /// Seven digits, like the game's (src/game/data/npcs.tsv); this one is invented.
     uint32_t npc_code{2'345'678};
+    bool season2_gap{false};  // two 00 bytes before the code
     uint64_t cur_hp{1'000'000};
     uint64_t max_hp{1'000'000};
     uint32_t owner{0};
@@ -452,6 +453,7 @@ inline Bytes spawn_body(const SpawnSpec& s) {
         b.push_back(static_cast<uint8_t>(s.aimed_at.size()));
         put_bytes(b, bytes_of(s.aimed_at));
     }
+    if (s.season2_gap) put_bytes(b, {0x00, 0x00});
     put_le32(b, s.npc_code);
     if (!s.before_marker.empty()) {
         put_bytes(b, s.before_marker);

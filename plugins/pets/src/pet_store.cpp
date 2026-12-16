@@ -5,7 +5,7 @@
 
 namespace aion2::pets {
 
-config::JsonValue to_json(const PetLibrary& library) {
+config::JsonValue to_json(const PetLibrary& library, const std::string& last) {
     config::JsonValue characters;
     for (const auto& [name, book] : library) {
         config::JsonValue pets{config::JsonValue::ObjectType{}};
@@ -21,8 +21,11 @@ config::JsonValue to_json(const PetLibrary& library) {
     config::JsonValue root;
     root["version"] = 1;
     root["characters"] = std::move(characters);
+    if (!last.empty()) root["last"] = last;
     return root;
 }
+
+std::string last_character_from(const config::JsonValue& json) { return json["last"].as_string(); }
 
 PetLibrary library_from(const config::JsonValue& json) {
     PetLibrary library;

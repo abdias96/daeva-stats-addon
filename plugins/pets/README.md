@@ -34,7 +34,7 @@ on each card of the shop its souls and how many are left for MAX ("67/75  8 left
 
 - The game sends the whole list once, as a character enters the world, then each soul
   as it comes in. **Open the meter before entering with the character.** Opened later, it
-  shows the last list saved, or asks you to change character.
+  shows the last list saved, of the character last played, until you enter again.
 - Levels cost 5, 25 and 75 souls: 105 from nothing to MAX.
 - Each character has its own list, kept in `%APPDATA%\daeva-stats\pets.json`.
 - Changing character within 20 seconds of the last can give the list to the wrong one;

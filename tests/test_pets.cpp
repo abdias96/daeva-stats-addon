@@ -124,6 +124,32 @@ TEST_CASE(Pets, TheSavedLibraryComesBack) {
     TEST_ASSERT_EQ(progress_of(s.book, kStatue).souls, 67u);
 }
 
+TEST_CASE(Pets, OpenedInTheWorldItStartsFromTheLastCharacter) {
+    PetLibrary library;
+    library["Ariel"][kStatue] = {2, 15};
+    PetPlugin plugin;
+    plugin.load(library);  // a file from before the name was saved
+    TEST_ASSERT(plugin.snapshot().known);
+    TEST_ASSERT_FALSE(plugin.snapshot().current);
+    plugin.on_event(souls(kStatue, 5, 1.0));
+    TEST_ASSERT_EQ(progress_of(plugin.library().at("Ariel"), kStatue).souls, 20u);
+
+    // Then another enters: the list is theirs, not the one's assumed.
+    plugin.on_event(list(0, 2, 5.0));
+    plugin.on_event(own("Zikel", 6.0));
+    TEST_ASSERT_EQ(progress_of(plugin.library().at("Ariel"), kStatue).souls, 20u);
+    TEST_ASSERT_EQ(progress_of(plugin.library().at("Zikel"), kStatue).souls, 2u);
+
+    // Of two, the one last played.
+    const config::JsonValue json = to_json(plugin.library(), plugin.last_character());
+    PetPlugin next;
+    next.load(library_from(json), last_character_from(json));
+    TEST_ASSERT_EQ(next.snapshot().character, std::string("Zikel"));
+    PetPlugin unsure;
+    unsure.load(library_from(json));
+    TEST_ASSERT_FALSE(unsure.snapshot().known);
+}
+
 TEST_CASE(Pets, NamesAreComparedWithoutAccentsOrCase) {
     TEST_ASSERT_EQ(game::fold_name("  Manduri luchador \xC3\xA9lite "), std::string("manduri luchador elite"));
     TEST_ASSERT_EQ(game::pet_label(kCrasaur), std::string("Crasaur"));

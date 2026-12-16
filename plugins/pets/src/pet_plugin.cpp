@@ -17,13 +17,32 @@ void PetPlugin::on_event(const proto::ParsedEvent& event) {
 
 void PetPlugin::tick(Micros now) {
     // No one else was named: the list is the character's already here.
-    if (m_waiting && !m_character.empty() && now > m_list_ts + kSameEntry) settle();
+    if (m_waiting && !m_character.empty() && !m_assumed && now > m_list_ts + kSameEntry) settle();
 }
 
-void PetPlugin::load(PetLibrary library) { m_library = std::move(library); }
+void PetPlugin::load(PetLibrary library, std::string last) {
+    m_library = std::move(library);
+    if (last.empty() && m_library.size() == 1) last = m_library.begin()->first;
+    m_last = std::move(last);
+    const auto it = m_library.find(m_last);
+    if (it == m_library.end() || !m_character.empty() || m_known) return;
+    m_character = m_last;
+    m_assumed = true;
+    m_book = it->second;
+    m_known = true;
+    ++m_revision;
+}
+
+void PetPlugin::named(const std::string& name) {
+    m_assumed = false;
+    if (name == m_last) return;
+    m_last = name;
+    ++m_library_revision;
+}
 
 void PetPlugin::on_character(const std::string& name, Micros ts) {
     m_character_ts = ts;
+    named(name);
     if (m_waiting) {
         // The list that came just before is theirs.
         if (name != m_character) {
@@ -57,7 +76,7 @@ void PetPlugin::on_list(const proto::PetList& list, Micros ts) {
     m_list_ts = ts;
     m_waiting = true;
     ++m_revision;
-    if (!m_character.empty() && ts <= m_character_ts + kSameEntry) settle();
+    if (!m_character.empty() && !m_assumed && ts <= m_character_ts + kSameEntry) settle();
 }
 
 void PetPlugin::on_souls(const proto::PetSouls& souls, Micros ts) {

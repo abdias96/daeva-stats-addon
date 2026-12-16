@@ -35,7 +35,7 @@ AppRuntime::AppRuntime(AppSettings settings, std::filesystem::path data_dir)
     m_history = m_store.load_index();
     m_history_revision = 1;
     if (const auto pets = config::read_json_file(m_data_dir / "pets.json")) {
-        m_pipeline.load_pets(aion2::pets::library_from(*pets));
+        m_pipeline.load_pets(aion2::pets::library_from(*pets), aion2::pets::last_character_from(*pets));
         m_pets_saved_revision = m_pipeline.pet_plugin().library_revision();
     }
 }
@@ -291,7 +291,7 @@ void AppRuntime::save_pets(bool at_once) {
     m_pets_saved_at = now;
     m_pets_saved_revision = pets.library_revision();
     const std::string error =
-        config::write_json_atomic(m_data_dir / "pets.json", aion2::pets::to_json(pets.library()));
+        config::write_json_atomic(m_data_dir / "pets.json", aion2::pets::to_json(pets.library(), pets.last_character()));
     if (!error.empty()) os::Logger::error("cannot save the pets: " + error);
 }
 

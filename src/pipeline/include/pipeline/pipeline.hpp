@@ -133,7 +133,7 @@ public:
     void reset_pvp(Micros now) { m_pvp.reset(now); }
 
     /// Every character's pets saved in earlier sessions, before the first packet.
-    void load_pets(aion2::pets::PetLibrary library) { m_pets.load(std::move(library)); }
+    void load_pets(aion2::pets::PetLibrary library, std::string last) { m_pets.load(std::move(library), std::move(last)); }
     [[nodiscard]] const aion2::pets::PetPlugin& pet_plugin() const noexcept { return m_pets; }
 
     [[nodiscard]] const StreamDemux& demux() const noexcept { return m_demux; }

@@ -48,7 +48,9 @@ using PetLibrary = std::map<std::string, PetBook>;
  *
  * The game sends the list once, as a character enters the world, and afterwards only
  * the souls that come in. So the plugin keeps each character's book: started in the
- * middle of a session, the meter shows the last one saved until the next list.
+ * middle of a session, the meter shows the last one saved until the next list. The
+ * name comes at that same moment only, so until then the character is taken to be the
+ * one last played.
  *
  * The list does not say whose it is. It goes to the character named within
  * kSameEntry of it, before or after: changing characters sends both together.
@@ -61,8 +63,11 @@ public:
     void on_event(const proto::ParsedEvent& event) override;
     void tick(Micros now) override;
 
-    /// The books saved in earlier sessions.
-    void load(PetLibrary library);
+    /// The books saved in earlier sessions, and whose was the last in use. Without that
+    /// name, a library of one character says it.
+    void load(PetLibrary library, std::string last = {});
+    /// The character last named by the game, to save with the library.
+    [[nodiscard]] const std::string& last_character() const noexcept { return m_last; }
     [[nodiscard]] const PetLibrary& library() const noexcept { return m_library; }
     /// Changes whenever the library does.
     [[nodiscard]] uint64_t library_revision() const noexcept { return m_library_revision; }
@@ -71,6 +76,8 @@ public:
 
 private:
     void on_character(const std::string& name, Micros ts);
+    /// The game named `name`.
+    void named(const std::string& name);
     void on_list(const proto::PetList& list, Micros ts);
     void on_souls(const proto::PetSouls& souls, Micros ts);
     /// The list waiting for its character is the current one's.
@@ -79,7 +86,10 @@ private:
 
     PetLibrary m_library;
     uint64_t m_library_revision{0};
+    std::string m_last;
     std::string m_character;
+    /// m_character is the last session's: the game has named no one yet.
+    bool m_assumed{false};
     Micros m_character_ts{0};
     PetBook m_book;
     bool m_known{false};

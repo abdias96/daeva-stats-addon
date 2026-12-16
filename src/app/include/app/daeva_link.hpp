@@ -43,6 +43,25 @@ inline constexpr std::string_view DAEVA_FIGHTS_URL = "https://daevastats.com/api
 
 /// What is uploaded of a boss fight: the boss, how it ended, how many players there
 /// were, and the local player's own figures. It has no room for anybody else's.
+/// One skill of the local player's in a fight.
+struct DaevaSkill {
+    /// game::skill_key().
+    uint32_t code{0};
+    uint32_t casts{0};
+    /// Of their damage, 0..1.
+    double share{0.0};
+    bool operator==(const DaevaSkill&) const = default;
+};
+
+/// One buff the local player kept on themselves in a fight.
+struct DaevaBuff {
+    /// The skill it comes from.
+    uint32_t code{0};
+    /// Of the fight's time, 0..1.
+    double uptime{0.0};
+    bool operator==(const DaevaBuff&) const = default;
+};
+
 struct DaevaFight {
     Micros start_ts{0};
     uint32_t duration_s{0};
@@ -61,6 +80,10 @@ struct DaevaFight {
     std::optional<double> crit;
     std::optional<double> back;
     std::optional<double> casts_per_minute;
+    /// Their own presses, most first, and the buffs of their own skills on themselves,
+    /// longest first. Empty for a record saved before the meter kept them.
+    std::vector<DaevaSkill> skills;
+    std::vector<DaevaBuff> buffs;
 
     bool operator==(const DaevaFight&) const = default;
 };
@@ -113,6 +136,10 @@ public:
     static constexpr Micros kSettle = 3'000'000;
     /// What the site takes in one request.
     static constexpr size_t kMaxBatch = 100;
+    /// Fights carry their skills: this many stay under the 64 KB the site reads.
+    static constexpr size_t kMaxFightBatch = 20;
+    static constexpr size_t kMaxSkills = 20;
+    static constexpr size_t kMaxBuffs = 12;
     /// The oldest records go first past this.
     static constexpr size_t kMaxWaiting = 2000;
     /// The shortest and longest fight the site takes, in seconds.

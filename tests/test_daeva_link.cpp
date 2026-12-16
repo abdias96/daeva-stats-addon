@@ -85,6 +85,11 @@ meter::FightSummary boss_fight(Micros start) {
     me.hits.hits = 200;
     me.hits.crits = 80;
     me.hits.back = 100;
+    me.damage = 1000;
+    me.skills.resize(1);
+    me.skills[0].code = 11100000;
+    me.skills[0].damage = 250;
+    me.cast_skills = {{11100000, 8, 0.0, 100.0}, {11390000, 2, 1.0, 60.0}, {99999999, 1, 2.0, 2.0}};
     meter::CombatantTotals other = me;
     other.id = 2;
     other.name = "Secretname";
@@ -97,6 +102,19 @@ meter::FightSummary boss_fight(Micros start) {
     detail->deaths[1].player = 2;
     detail->deaths[1].name = "Secretname";
     detail->deaths[2].player = 2;
+    const auto buff = [&](uint32_t key, uint32_t target, const char* caster, double s) {
+        meter::EffectUptimeRow e;
+        e.key = key;
+        e.target = target;
+        e.caster = caster;
+        e.active_s = s;
+        detail->effects.push_back(e);
+    };
+    buff(11390000, 1, "Daeva", 60.2);      // Rage Burst: theirs, on themselves.
+    buff(11800000, 1, "Daeva", 120.0);     // Murderous Burst is a passive.
+    buff(22101031, 1, "Daeva", 120.0);     // A scroll.
+    buff(11410000, 1, "Secretname", 50.0); // Someone else's.
+    buff(11410000, 2, "Daeva", 50.0);      // On someone else.
     f.detail = std::move(detail);
     return f;
 }
@@ -317,6 +335,22 @@ TEST_CASE(DaevaLink, AFightSaysOnlyWhatTheLocalPlayerDid) {
     TEST_ASSERT_EQ(f["muertes"].as_int(), 1);
     TEST_ASSERT(json.find("\"activo\":0.5") != std::string::npos);
     TEST_ASSERT(json.find("\"critico\":0.4") != std::string::npos);
+    TEST_ASSERT_EQ(fight->skills.size(), size_t{2});
+    TEST_ASSERT_EQ(fight->skills[0].casts, uint32_t{8});
+    TEST_ASSERT(std::abs(fight->skills[0].share - 0.25) < 1e-9);
+    TEST_ASSERT_EQ(fight->buffs.size(), size_t{1});
+    TEST_ASSERT_EQ(fight->buffs[0].code, uint32_t{11390000});
+    TEST_ASSERT(std::abs(fight->buffs[0].uptime - 0.5) < 1e-9);
+    TEST_ASSERT_EQ(f["habilidades"].as_array()[0]["nombre"].as_string(), std::string("Ruinous Blow"));
+    TEST_ASSERT_EQ(f["mejoras"].as_array().size(), size_t{1});
+}
+
+TEST_CASE(DaevaLink, AFullBatchOfFightsFitsWhatTheSiteReads) {
+    auto fight = *daeva_fight(boss_fight(kNow));
+    fight.skills.assign(DaevaLink::kMaxSkills, {11410000, 9999, 0.1234567890123456});
+    fight.buffs.assign(DaevaLink::kMaxBuffs, {11410000, 0.1234567890123456});
+    const std::vector batch(DaevaLink::kMaxFightBatch, fight);
+    TEST_ASSERT(daeva_fights_json("Daeva", batch).size() < 60 * 1024);
 }
 
 TEST_CASE(DaevaLink, LeavesOutFightsThatWouldNotCompare) {

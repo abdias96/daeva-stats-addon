@@ -3,6 +3,7 @@
 #include "common/config/json.hpp"
 #include "common/os/logger.hpp"
 #include "game/map_names.hpp"
+#include "game/skill_names.hpp"
 #include "meter/fight_detail.hpp"
 
 #include <algorithm>
@@ -64,6 +65,29 @@ JsonValue fight_json(const DaevaFight& f) {
     if (f.crit) out["critico"] = *f.crit;
     if (f.back) out["espalda"] = *f.back;
     if (f.casts_per_minute) out["usos_min"] = *f.casts_per_minute;
+    if (!f.skills.empty()) {
+        JsonValue::ArrayType list;
+        for (const DaevaSkill& k : f.skills) {
+            JsonValue row;
+            row["id"] = k.code;
+            row["nombre"] = std::string(game::skill_name(k.code));
+            row["usos"] = k.casts;
+            row["parte"] = k.share;
+            list.push_back(std::move(row));
+        }
+        out["habilidades"] = JsonValue(std::move(list));
+    }
+    if (!f.buffs.empty()) {
+        JsonValue::ArrayType list;
+        for (const DaevaBuff& b : f.buffs) {
+            JsonValue row;
+            row["id"] = b.code;
+            row["nombre"] = std::string(game::skill_name(b.code));
+            row["activo"] = b.uptime;
+            list.push_back(std::move(row));
+        }
+        out["mejoras"] = JsonValue(std::move(list));
+    }
     return out;
 }
 
@@ -120,6 +144,26 @@ std::optional<DaevaFight> daeva_fight(const meter::FightSummary& fight) {
         out.deaths = static_cast<uint32_t>(std::min<std::ptrdiff_t>(
             std::count_if(deaths.begin(), deaths.end(),
                           [&](const meter::DeathRecord& d) { return d.player == me->id; }), 99));
+        for (const meter::EffectUptimeRow& e : fight.detail->effects) {
+            if (out.buffs.size() == DaevaLink::kMaxBuffs) break;
+            // Their own, on themselves, from a skill: no food, no passive that comes by itself.
+            if (e.side != meter::EffectSide::PartyBuff || e.target != me->id || e.caster != me->name) continue;
+            if (!game::is_skill_key(e.key) || game::skill_name(e.key).empty()) continue;
+            // A class skill is CCNNxxxx, and its passives are the NN from 71 up.
+            if (e.key / 10000 % 100 > 70) continue;
+            out.buffs.push_back({e.key, std::clamp(e.uptime(fight.duration_s), 0.0, 1.0)});
+        }
+    }
+    if (fight.has_casts) {
+        for (const meter::SkillCasts& c : me->cast_skills) {
+            if (out.skills.size() == DaevaLink::kMaxSkills) break;
+            if (game::skill_name(c.code).empty()) continue;
+            const auto done = std::find_if(me->skills.begin(), me->skills.end(),
+                                           [&](const meter::SkillTotals& k) { return k.code == c.code; });
+            const double share = done == me->skills.end() || me->damage == 0
+                ? 0.0 : static_cast<double>(done->damage) / static_cast<double>(me->damage);
+            out.skills.push_back({c.code, static_cast<uint32_t>(std::min<uint64_t>(c.casts, 9999)), std::clamp(share, 0.0, 1.0)});
+        }
     }
     return out;
 }
@@ -357,16 +401,16 @@ bool DaevaLink::pump(Clock::time_point now) {
         } else {
             if (!active() || m_bad_code) return false;
             // One character a request, and those not on the account left out for now.
-            const auto take = [&](const auto& queue, auto member, auto& into) {
+            const auto take = [&](const auto& queue, auto member, auto& into, size_t most) {
                 for (const auto& e : queue) {
-                    if (into.size() == kMaxBatch) break;
+                    if (into.size() == most) break;
                     if (const auto it = m_unlinked.find(e.character); it != m_unlinked.end() && now < it->second) continue;
                     if (character.empty()) character = e.character;
                     if (e.character == character) into.push_back(e.*member);
                 }
             };
-            take(m_queue, &Entry::record, batch);
-            if (batch.empty()) take(m_fights, &FightEntry::fight, fights);
+            take(m_queue, &Entry::record, batch, kMaxBatch);
+            if (batch.empty()) take(m_fights, &FightEntry::fight, fights, kMaxFightBatch);
             if (batch.empty() && fights.empty()) return false;
         }
     }

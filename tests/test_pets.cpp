@@ -230,3 +230,14 @@ TEST_CASE(ShopReader, LeavesMonstersAndLootAlone) {
         app::find_shop_rows(std::vector<app::TextLine>{line({"Obtained", "Crasaur", "Soul"}, 20, 900)}).empty());
     TEST_ASSERT(app::find_shop_rows(std::vector<app::TextLine>{line({"Soul", "Shop"}, 20, 900)}).empty());
 }
+
+TEST_CASE(ShopReader, KeepsACardTheNextReadingMissesWhileThePageStands) {
+    const app::ShopMatch a{1005, {846, 199, 51, 9}, 0, true};
+    const app::ShopMatch b{1006, {1001, 236, 66, 11}, 0, true};
+    const app::ShopMatch c{1008, {1149, 250, 94, 11}, 0, true};
+    TEST_ASSERT_EQ(app::keep_unread_cards({a, b, c}, {a, b}).size(), size_t{3});
+    // Another page: one card in a place of before is not enough, and none is a closed shop.
+    const app::ShopMatch other{1013, {1001, 236, 66, 11}, 0, true};
+    TEST_ASSERT_EQ(app::keep_unread_cards({a, b, c}, {a, other}).size(), size_t{2});
+    TEST_ASSERT(app::keep_unread_cards({a, b, c}, {}).empty());
+}

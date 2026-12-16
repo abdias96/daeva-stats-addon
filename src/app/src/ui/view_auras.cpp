@@ -32,7 +32,7 @@ void effects_card(const AppFrameInput& in, AppActions& out) {
     setting_switch("Yours on your target", "Your effects on the enemy you fight: the biggest one you hit lately.",
                    &a.show_target, out);
     if (advanced_section("##auras_effects_adv")) {
-        setting_switch("Permanent effects", "Passive skills' effects, which never end.", &a.show_permanent, out);
+        setting_switch("Permanent effects", "Passive skills' effects, which never end, and those that last for days.", &a.show_permanent, out);
         setting_slider("Shortest effect", "Shorter ones are left out: a dodge's mark, a cast's state.",
                        &a.min_duration_s, 0.0f, 10.0f, def.min_duration_s, "%.1f s", out);
     }

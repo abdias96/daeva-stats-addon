@@ -49,7 +49,7 @@ Then, as bars:
   that came before the enemy was in view turns red there (nothing to watch) once they
   come into view.
 - **What it leaves out:** effects shorter than a second (a dodge's mark), and passives'
-  effects, which never end. Both are settings.
+  effects, which never end, with those that last a day or more. Both are settings.
 - **Hiding it:** locked, it can hide while the game is not in front, and outside
   dungeons, by its own settings. It has no "only in combat": buffs matter between
   fights too.
@@ -123,7 +123,7 @@ and saves as you go.
 | `x`, `y`, `width`, `height` | -1, -1, 280, 300 | Position and size in screen pixels. -1, -1 places it under the meter overlay's default spot. |
 | `show_debuffs` | true | Enemies' effects on you. |
 | `show_target` | true | Your effects on the enemy you fight. |
-| `show_permanent` | false | Effects that never end: passive skills' and the ones a login puts on. |
+| `show_permanent` | false | Effects that never end or last a day or more: passive skills' and the ones a login puts on. |
 | `min_duration_s` | 1.0 | Effects shorter than this are left out, 0 to 60. |
 | `show_cooldowns` | true | Your cooldowns, estimated. |
 | `min_cooldown_s` | 3.0 | Cooldowns shorter than this are left out (Dodge's, a combo's), 0 to 120. |

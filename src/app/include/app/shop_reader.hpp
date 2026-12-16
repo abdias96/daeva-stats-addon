@@ -49,4 +49,9 @@ struct ShopMatch {
  */
 [[nodiscard]] std::vector<ShopMatch> find_shop_rows(std::span<const TextLine> lines);
 
+/// `next`, with the cards of `previous` it misses: the recognition drops a title now and
+/// then, and the count would blink. Only while the page stands still, that is, while half
+/// of the previous cards or more are read again where they were.
+[[nodiscard]] std::vector<ShopMatch> keep_unread_cards(const std::vector<ShopMatch>& previous, std::vector<ShopMatch> next);
+
 } // namespace aion2::app

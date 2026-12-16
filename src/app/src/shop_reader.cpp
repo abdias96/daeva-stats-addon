@@ -271,4 +271,24 @@ std::vector<ShopMatch> find_shop_rows(std::span<const TextLine> lines) {
     return rows;
 }
 
+std::vector<ShopMatch> keep_unread_cards(const std::vector<ShopMatch>& previous, std::vector<ShopMatch> next) {
+    // The same title's box varies by a letter or two between readings.
+    const auto same_place = [](const ShopMatch& a, const ShopMatch& b) {
+        const float ax = a.rect.x + a.rect.w * 0.5f;
+        const float bx = b.rect.x + b.rect.w * 0.5f;
+        return std::fabs(ax - bx) < 3.0f * a.rect.h && std::fabs(a.rect.y - b.rect.y) < a.rect.h;
+    };
+    std::vector<ShopMatch> missing;
+    size_t again = 0;
+    for (const ShopMatch& old : previous) {
+        if (!old.card) return next;
+        const auto at = std::find_if(next.begin(), next.end(), [&](const ShopMatch& m) { return same_place(old, m); });
+        if (at == next.end()) missing.push_back(old);
+        else if (at->pet_id == old.pet_id) ++again;
+    }
+    if (again == 0 || again * 2 < previous.size()) return next;
+    next.insert(next.end(), missing.begin(), missing.end());
+    return next;
+}
+
 } // namespace aion2::app

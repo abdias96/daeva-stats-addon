@@ -188,6 +188,9 @@ void ScreenText::run() {
             lock.lock();
             // Asked to stop meanwhile: what was read is of a window no longer in front.
             if (m_game != game) continue;
+            if (EqualRect(&next.area, &m_reading.area)) {
+                next.rows = keep_unread_cards(m_reading.rows, std::move(next.rows));
+            }
             const auto pause = next.rows.empty() ? kIdle : kShop;
             m_reading = std::move(next);
             m_wake.wait_for(lock, pause, [&] { return m_stop || m_game != game; });

@@ -16,6 +16,9 @@ namespace aion2::app {
 
 namespace {
 
+/// An effect this long is a season's or an event's, not a buff to keep up: a day.
+constexpr uint64_t kLastingMs = 24ULL * 3600 * 1000;
+
 [[nodiscard]] bool running(const auras::AuraEntry& e, Micros now) noexcept {
     return e.permanent || e.expires_at > now;
 }
@@ -54,7 +57,10 @@ std::vector<const auras::AuraEntry*> shown_auras(const std::vector<auras::AuraEn
     const auto min_ms = static_cast<uint64_t>(std::max(0.0f, s.min_duration_s) * 1000.0f);
     for (const auras::AuraEntry& e : entries) {
         if (!running(e, now)) continue;
-        if (e.permanent ? !s.show_permanent : e.duration_ms < min_ms) continue;
+        // Nothing to watch either in an effect that lasts for days: Effect 20100, listed
+        // at login, ends on a date (2027-01-27 07:00 UTC in December's captures).
+        const bool lasting = e.permanent || e.duration_ms >= kLastingMs;
+        if (lasting ? !s.show_permanent : e.duration_ms < min_ms) continue;
         if (self && e.hostile && !s.show_debuffs) continue;
         // With pins, theirs are in their slots and the rest is left out; an enemy's
         // effect keeps its own switch.

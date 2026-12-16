@@ -302,6 +302,11 @@ TEST_CASE(AuraView, FiltersAndTheMissingWatchList) {
 
     AuraSettings s;
     TEST_ASSERT_EQ(shown_auras(a.on_self, s, now, true).size(), size_t{2});  // not the mark, not the passive
+    auras::AuraEntry season = mantra;
+    season.key = 20'100;
+    season.duration_ms = 3'579'542'300;
+    season.expires_at = now + 3'579'542'300'000;
+    TEST_ASSERT(shown_auras({season}, s, now, true).empty());  // weeks long: with the permanent ones
     s.show_permanent = true;
     s.show_debuffs = false;
     const auto shown = shown_auras(a.on_self, s, now, true);

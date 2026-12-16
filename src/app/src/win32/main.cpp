@@ -772,16 +772,18 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                                 snapshot->pets.known && !snapshot->fight.live;
             const HWND game = wanted ? game_window_in_front(game_pids) : nullptr;
             std::vector<RECT> covered;
+            std::vector<RECT> own;
             if (game != nullptr) {
                 for (const app::win32::OverlayWindow* w :
-                     {&window, &aura_window, &ping_window, &power_window, &pvp_window, &pets_window}) {
-                    if (w->visible()) covered.push_back(w->screen_rect());
+                     {&window, &aura_window, &ping_window, &power_window, &pvp_window}) {
+                    if (w->visible()) own.push_back(w->screen_rect());
                 }
+                if (pets_window.visible()) covered.push_back(pets_window.screen_rect());
                 // The counts too. Hiding their window from capture would also hide them
                 // from who plays through a stream (Sunshine, Moonlight, Steam Link).
                 if (shop_window.visible()) covered.insert(covered.end(), shop_labels.begin(), shop_labels.end());
             }
-            shop_text.watch(game, std::move(covered));
+            shop_text.watch(game, std::move(covered), std::move(own));
             const app::win32::ShopReading shop = shop_text.reading();
             const bool shown = game != nullptr && !shop.rows.empty();
             if (shown) {

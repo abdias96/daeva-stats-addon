@@ -17,6 +17,8 @@ namespace {
 constexpr size_t kFuzzyLetters = 8;
 /// The fewest letters of a name cut short that are looked up.
 constexpr size_t kCutLetters = 5;
+/// The most pieces a title is put together from.
+constexpr int kTitlePieces = 4;
 /// Names lined up that make a list without the word "soul".
 constexpr size_t kListNames = 3;
 
@@ -143,9 +145,36 @@ bool ends_cut(std::string_view word) {
            word.ends_with("\xE2\x80\x9E");
 }
 
+/// Adds the words from line[at] that read on from the title. False when it stops before
+/// the line's end.
+bool extend(Title& title, const TextLine& line, size_t at) {
+    for (size_t i = at; i < line.size(); ++i) {
+        const TextRect& r = line[i].rect;
+        if (title.cut || r.x - title.rect.right() > 1.5f * std::max(r.h, title.rect.h)) return false;
+        title.letters += without_spaces(game::fold_name(line[i].text));
+        title.rect = joined(title.rect, r);
+        title.cut = ends_cut(line[i].text);
+    }
+    return !title.cut;
+}
+
+/// The line that starts right after the title, or nullptr. The recognition splits a
+/// title where the edge of a window over it crosses it.
+const TextLine* line_after(const Title& title, std::span<const TextLine> lines) {
+    for (const TextLine& line : lines) {
+        if (line.empty()) continue;
+        const TextRect& r = line.front().rect;
+        const float h = std::max(r.h, title.rect.h);
+        const float gap = r.x - title.rect.right();
+        const float off = (r.y + r.h * 0.5f) - (title.rect.y + title.rect.h * 0.5f);
+        if (gap > -0.3f * h && gap < 1.5f * h && std::abs(off) < 0.5f * h) return &line;
+    }
+    return nullptr;
+}
+
 /// The title that starts at line[at], a "Pet:", up to the next card's. No letters if
 /// nothing follows.
-Title title_at(const TextLine& line, size_t at) {
+Title title_at(std::span<const TextLine> lines, const TextLine& line, size_t at) {
     Title title;
     title.rect = line[at].rect;
     // "Pet:Klaw" may come as one word.
@@ -154,15 +183,17 @@ Title title_at(const TextLine& line, size_t at) {
         title.letters = without_spaces(first.substr(space + 1));
         title.cut = ends_cut(line[at].text);
     }
-    for (size_t i = at + 1; i < line.size() && !title.cut; ++i) {
-        const TextRect& r = line[i].rect;
-        if (r.x - title.rect.right() > 1.5f * std::max(r.h, title.rect.h)) break;
-        title.letters += without_spaces(game::fold_name(line[i].text));
-        title.rect = joined(title.rect, r);
-        title.cut = ends_cut(line[i].text);
+    bool open = extend(title, line, at + 1);
+    for (int pieces = 1; open && pieces < kTitlePieces; ++pieces) {
+        const TextLine* rest = line_after(title, lines);
+        open = rest != nullptr && extend(title, *rest, 0);
     }
     return title;
 }
+
+/// Whether a letter is so thin that the game would have shown it before the dots: it
+/// cuts "Ultimate Wind Spirit" to "Ultimate Wi..." and the Water one to "Ultimate W...".
+bool is_thin(char c) { return c == 'i' || c == 'l' || c == 'j'; }
 
 /// The pets a title may be, two at most; none if more. Whole names go first, then names
 /// that start so, then both with one letter misread.
@@ -178,12 +209,15 @@ std::vector<uint32_t> pets_titled(const Title& title) {
         // The dots may be missed, or the rest covered: then too the start may be enough.
         if (read.size() < kCutLetters) continue;
         std::vector<uint32_t> pets;
+        std::vector<uint32_t> thin;
         for (const Wanted& name : wanted_names()) {
             if (name.letters.size() <= read.size()) continue;
             const std::string_view start = std::string_view(name.letters).substr(0, read.size());
             if (!(fuzzy ? one_letter_apart(read, start) : read == start)) continue;
-            if (std::find(pets.begin(), pets.end(), name.pet_id) == pets.end()) pets.push_back(name.pet_id);
+            std::vector<uint32_t>& to = title.cut && !fuzzy && is_thin(name.letters[read.size()]) ? thin : pets;
+            if (std::find(to.begin(), to.end(), name.pet_id) == to.end()) to.push_back(name.pet_id);
         }
+        if (pets.empty()) pets = std::move(thin);
         if (pets.size() > 2) return {};
         if (!pets.empty()) return pets;
     }
@@ -198,7 +232,7 @@ std::vector<ShopMatch> find_cards(std::span<const TextLine> lines) {
             const std::string folded = game::fold_name(line[i].text);
             if (is_loot_word(folded)) break; // the chat: "Obtained Pet: Klaw"
             if (!is_pet_word(std::string_view(folded).substr(0, folded.find(' ')))) continue;
-            const Title title = title_at(line, i);
+            const Title title = title_at(lines, line, i);
             const std::vector<uint32_t> pets = pets_titled(title);
             if (pets.empty()) continue;
             cards.push_back({pets[0], title.rect, pets.size() > 1 ? pets[1] : 0, true});

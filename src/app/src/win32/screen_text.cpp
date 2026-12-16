@@ -120,7 +120,7 @@ void log_lines(const std::vector<TextLine>& lines, size_t rows, std::set<std::st
 
 ScreenText::~ScreenText() { stop(); }
 
-void ScreenText::watch(HWND game, std::vector<RECT> covered) {
+void ScreenText::watch(HWND game, std::vector<RECT> covered, std::vector<RECT> own) {
     const std::lock_guard lock(m_mutex);
     if (game != nullptr && !m_thread.joinable()) {
         m_stop = false;
@@ -129,6 +129,7 @@ void ScreenText::watch(HWND game, std::vector<RECT> covered) {
     const bool changed = game != m_game;
     m_game = game;
     m_covered = std::move(covered);
+    m_own = std::move(own);
     if (game == nullptr) m_reading.rows.clear();
     if (changed) m_wake.notify_all();
 }
@@ -174,6 +175,7 @@ void ScreenText::run() {
             }
             const HWND game = m_game;
             const std::vector<RECT> covered = m_covered;
+            const std::vector<RECT> own = m_own;
             lock.unlock();
 
             ShopReading next;
@@ -186,6 +188,12 @@ void ScreenText::run() {
                     row.rect = {row.rect.x / picture.scale, row.rect.y / picture.scale, row.rect.w / picture.scale,
                                 row.rect.h / picture.scale};
                 }
+                std::erase_if(next.rows, [&](const ShopMatch& row) {
+                    const POINT middle{next.area.left + static_cast<LONG>(row.rect.x + row.rect.w * 0.5f),
+                                       next.area.top + static_cast<LONG>(row.rect.y + row.rect.h * 0.5f)};
+                    return !row.card &&
+                           std::any_of(own.begin(), own.end(), [&](const RECT& r) { return PtInRect(&r, middle) != 0; });
+                });
                 log_lines(lines, next.rows.size(), logged);
             } else if (!error.empty()) {
                 os::Logger::warn(error);

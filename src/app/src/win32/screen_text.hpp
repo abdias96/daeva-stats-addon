@@ -35,9 +35,10 @@ public:
     ScreenText(const ScreenText&) = delete;
     ScreenText& operator=(const ScreenText&) = delete;
 
-    /// The game's window to read, or nullptr to stop. `covered` are the meter's own
-    /// windows on the screen, left out of the picture. Starts the thread when first needed.
-    void watch(HWND game, std::vector<RECT> covered);
+    /// The game's window to read, or nullptr to stop. `covered` are areas left out
+    /// of the picture: what the meter itself writes about pets. `own` are its other windows:
+    /// a card's title is read through them, but no list. Starts the thread when first needed.
+    void watch(HWND game, std::vector<RECT> covered, std::vector<RECT> own);
     [[nodiscard]] ShopReading reading() const;
     /// Why nothing can be read, such as no recognition language installed. Empty while it works.
     [[nodiscard]] std::string error() const;
@@ -51,6 +52,7 @@ private:
     std::thread m_thread;
     HWND m_game{nullptr};
     std::vector<RECT> m_covered;
+    std::vector<RECT> m_own;
     ShopReading m_reading;
     std::string m_error;
     bool m_stop{false};

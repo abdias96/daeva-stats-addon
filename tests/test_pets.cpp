@@ -224,6 +224,26 @@ TEST_CASE(ShopReader, ReadsTheCardsOfTheGamesShop) {
     TEST_ASSERT_NEAR(rows[0].rect.w, 76.0f, 0.1f);
 }
 
+TEST_CASE(ShopReader, AThinLetterTellsWhichPetACutNameIs) {
+    // "Ultimate Wi..." is how the game cuts the Wind one, so this is the Water one.
+    const auto water = app::find_shop_rows(std::vector<app::TextLine>{line({"Pet:", "Ultimate", "W..."}, 20, 90)});
+    TEST_ASSERT_EQ(water.size(), size_t{1});
+    TEST_ASSERT_EQ(water[0].pet_id, 1090u);
+    TEST_ASSERT_EQ(water[0].or_pet_id, 0u);
+    const auto wind = app::find_shop_rows(std::vector<app::TextLine>{line({"Pet:", "Ultimate", "Wi..."}, 20, 90)});
+    TEST_ASSERT_EQ(wind[0].pet_id, 1079u);
+    TEST_ASSERT_EQ(wind[0].or_pet_id, 0u);
+}
+
+TEST_CASE(ShopReader, JoinsATitleSplitByTheEdgeOfAWindow) {
+    const std::vector<app::TextLine> lines{{{"ng", {1690, 201, 13, 9}}, {"Slink", {1707, 199, 25, 9}}},
+                                           {{"pet", {1643, 199, 18, 10}}},
+                                           {{":", {1662, 201, 2, 6}}, {"Yo", {1668, 199, 14, 9}}}};
+    const auto rows = app::find_shop_rows(lines);
+    TEST_ASSERT_EQ(rows.size(), size_t{1});
+    TEST_ASSERT_EQ(rows[0].pet_id, 1121u);
+}
+
 TEST_CASE(ShopReader, ACardNeedsATitle) {
     TEST_ASSERT(app::find_shop_rows(std::vector<app::TextLine>{line({"Pet:"}, 20, 90)}).empty());
     TEST_ASSERT(app::find_shop_rows(std::vector<app::TextLine>{line({"Pets", "show", "here"}, 20, 90)}).empty());

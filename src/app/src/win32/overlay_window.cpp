@@ -377,13 +377,6 @@ void OverlayWindow::cover(const RECT& area) {
                  SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-void OverlayWindow::exclude_from_capture() {
-#ifndef WDA_EXCLUDEFROMCAPTURE
-    constexpr DWORD WDA_EXCLUDEFROMCAPTURE = 0x00000011;
-#endif
-    if (m_hwnd != nullptr) SetWindowDisplayAffinity(m_hwnd, WDA_EXCLUDEFROMCAPTURE);
-}
-
 float OverlayWindow::dpi_scale() const {
     const UINT dpi = m_hwnd != nullptr ? GetDpiForWindow(m_hwnd) : 96;
     return dpi == 0 ? 1.0f : static_cast<float>(dpi) / 96.0f;

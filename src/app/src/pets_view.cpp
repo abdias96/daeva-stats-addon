@@ -169,28 +169,35 @@ namespace {
 /// of "Owned" above and "Sold Out" below.
 constexpr float kCardDrop = 2.1f;
 
-void label_box(ImDrawList* dl, ImVec2 at, ImVec2 size, float pad, float rounding) {
+/// Returns the box it drew.
+TextRect label_box(ImDrawList* dl, ImVec2 at, ImVec2 size, float pad, float rounding) {
     dl->AddRectFilled(ImVec2(at.x - pad, at.y - pad * 0.5f), ImVec2(at.x + size.x + pad, at.y + size.y + pad * 0.5f),
                       IM_COL32(10, 12, 18, 235), rounding);
+    return {at.x - pad, at.y - pad * 0.5f, size.x + 2.0f * pad, size.y + pad};
 }
 
-void draw_card_count(ImDrawList* dl, const ShopMatch& card, const pets::PetBook& book, ImVec2 origin) {
+TextRect draw_card_count(ImDrawList* dl, const ShopMatch& card, const pets::PetBook& book, ImVec2 origin) {
     const std::string text = card_count_text(card, book);
     const ImVec2 size = ImGui::CalcTextSize(text.c_str());
     const ImVec2 at(card.rect.x + card.rect.w * 0.5f - origin.x - size.x * 0.5f,
                     card.rect.bottom() - origin.y + kCardDrop * card.rect.h);
-    label_box(dl, at, size, size.y * 0.35f, size.y * 0.25f);
+    const TextRect box = label_box(dl, at, size, size.y * 0.35f, size.y * 0.25f);
     dl->AddText(at, u32(text == "MAX" ? colors::TextDim : colors::Good), text.c_str());
+    return box;
 }
 
 } // namespace
 
-void draw_shop_counts(std::span<const ShopMatch> rows, const pets::PetBook& book, float origin_x, float origin_y) {
+std::vector<TextRect> draw_shop_counts(std::span<const ShopMatch> rows, const pets::PetBook& book, float origin_x, float origin_y) {
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     const chrome::BoldScope bold;
+    std::vector<TextRect> boxes;
+    const auto add = [&](const TextRect& box) {
+        boxes.push_back({box.x + origin_x, box.y + origin_y, box.w, box.h});
+    };
     for (const ShopMatch& row : rows) {
         if (row.card) {
-            draw_card_count(dl, row, book, ImVec2(origin_x, origin_y));
+            add(draw_card_count(dl, row, book, ImVec2(origin_x, origin_y)));
             continue;
         }
         const pets::PetProgress progress = pets::progress_of(book, row.pet_id);
@@ -199,9 +206,10 @@ void draw_shop_counts(std::span<const ShopMatch> rows, const pets::PetBook& book
         const float pad = size.y * 0.35f;
         const ImVec2 at(row.rect.right() - origin_x + 2.0f * pad,
                         row.rect.y - origin_y + (row.rect.h - size.y) * 0.5f);
-        label_box(dl, at, size, pad, size.y * 0.25f);
+        add(label_box(dl, at, size, pad, size.y * 0.25f));
         dl->AddText(at, u32(progress.maxed() ? colors::TextDim : colors::Good), text.c_str());
     }
+    return boxes;
 }
 
 } // namespace aion2::app
@@ -211,7 +219,7 @@ void draw_shop_counts(std::span<const ShopMatch> rows, const pets::PetBook& book
 namespace aion2::app {
 
 OverlayActions draw_pets(const PetFrameInput&) { return {}; }
-void draw_shop_counts(std::span<const ShopMatch>, const pets::PetBook&, float, float) {}
+std::vector<TextRect> draw_shop_counts(std::span<const ShopMatch>, const pets::PetBook&, float, float) { return {}; }
 
 } // namespace aion2::app
 

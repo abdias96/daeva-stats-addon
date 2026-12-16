@@ -60,10 +60,10 @@ struct PetLayout {
 [[nodiscard]] std::string card_count_text(const ShopMatch& card, const pets::PetBook& book);
 
 /// Writes each row's count to the right of its name, or on the card's picture, over the
-/// soul shop. `origin_x` and
-/// `origin_y` are the window's corner on the game's picture, which the rows are in. A
-/// no-op where ImGui is not built.
-void draw_shop_counts(std::span<const ShopMatch> rows, const pets::PetBook& book, float origin_x, float origin_y);
+/// soul shop. `origin_x` and `origin_y` are the window's corner on the game's picture,
+/// which the rows are in. Returns where the counts went on that picture, for the reader
+/// to leave them out. Draws nothing where ImGui is not built.
+std::vector<TextRect> draw_shop_counts(std::span<const ShopMatch> rows, const pets::PetBook& book, float origin_x, float origin_y);
 
 /// Draws the pets overlay into the frame the caller has begun: the pets that got
 /// souls last, each with its level, its souls over a bar, and those left for the last

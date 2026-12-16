@@ -248,8 +248,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     shop_placement.locked = true;
     shop_placement.visible = false;
     const bool have_shop = shop_window.create(shop_placement, L"Daeva Stats Soul Shop", false, shop_error);
-    if (have_shop) shop_window.exclude_from_capture();
-    else os::Logger::error(shop_error);
+    if (!have_shop) os::Logger::error(shop_error);
+    std::vector<RECT> shop_labels;  // the counts now on the screen
     app::win32::ScreenText shop_text;
     // The app window is a convenience: without it the overlay and the tray still work.
     app::win32::AppWindow app_window;
@@ -777,6 +777,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                      {&window, &aura_window, &ping_window, &power_window, &pvp_window, &pets_window}) {
                     if (w->visible()) covered.push_back(w->screen_rect());
                 }
+                // The counts too. Hiding their window from capture would also hide them
+                // from who plays through a stream (Sunshine, Moonlight, Steam Link).
+                if (shop_window.visible()) covered.insert(covered.end(), shop_labels.begin(), shop_labels.end());
             }
             shop_text.watch(game, std::move(covered));
             const app::win32::ShopReading shop = shop_text.reading();
@@ -786,8 +789,15 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 shop_window.cover(area);
                 if (!shop_window.visible()) shop_window.set_visible(true);
                 shop_window.render(1.0f, 1.0f, [&](float) {
-                    app::draw_shop_counts(shop.rows, snapshot->pets.book, static_cast<float>(area.left - shop.area.left),
-                                          static_cast<float>(area.top - shop.area.top));
+                    shop_labels.clear();
+                    for (const app::TextRect& box : app::draw_shop_counts(
+                             shop.rows, snapshot->pets.book, static_cast<float>(area.left - shop.area.left),
+                             static_cast<float>(area.top - shop.area.top))) {
+                        const LONG left = shop.area.left + static_cast<LONG>(box.x);
+                        const LONG top = shop.area.top + static_cast<LONG>(box.y);
+                        shop_labels.push_back({left - 1, top - 1, left + static_cast<LONG>(box.w) + 2,
+                                               top + static_cast<LONG>(box.h) + 2});
+                    }
                     return app::OverlayActions{};
                 });
             } else if (shop_window.visible()) {

@@ -100,8 +100,6 @@ public:
     void reset_position();
     /// Places the window over `area`, in screen pixels.
     void cover(const RECT& area);
-    /// Leaves the window out of screenshots and recordings, the meter's own included.
-    void exclude_from_capture();
     /// The window in screen pixels.
     [[nodiscard]] RECT screen_rect() const;
     /// The monitor's DPI over 96.

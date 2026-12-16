@@ -14,6 +14,7 @@ enum class PluginId : uint8_t {
     Ping,
     CombatPower,
     Pvp,
+    Pets,
 };
 
 struct PluginDescriptor {
@@ -67,11 +68,19 @@ inline constexpr PluginDescriptor PVP{
     false,
 };
 
+inline constexpr PluginDescriptor PETS{
+    PluginId::Pets,
+    "Pets",
+    "Every pet's level and souls, and how many souls each still needs, next to the game while you shop",
+    "pets",
+    true,
+};
+
 /// Key of every plugin's master switch in its config section.
 inline constexpr const char* MASTER_SWITCH_KEY = "plugin_enabled";
 
 /// Every plugin, in the order the app lists them.
-inline constexpr std::array ALL{COMBAT_METER, AURAS, PING, COMBAT_POWER, PVP};
+inline constexpr std::array ALL{COMBAT_METER, AURAS, PING, COMBAT_POWER, PVP, PETS};
 
 /// Which plugins are switched on: the settings' master switches, and what the
 /// pipeline feeds.
@@ -81,6 +90,7 @@ struct PluginSwitches {
     bool ping{PING.enabled_by_default};
     bool combat_power{COMBAT_POWER.enabled_by_default};
     bool pvp{PVP.enabled_by_default};
+    bool pets{PETS.enabled_by_default};
 
     [[nodiscard]] constexpr bool enabled(PluginId id) const noexcept {
         switch (id) {
@@ -89,6 +99,7 @@ struct PluginSwitches {
             case PluginId::Ping: return ping;
             case PluginId::CombatPower: return combat_power;
             case PluginId::Pvp: return pvp;
+            case PluginId::Pets: return pets;
         }
         return false;
     }
@@ -99,6 +110,7 @@ struct PluginSwitches {
             case PluginId::Ping: ping = on; break;
             case PluginId::CombatPower: combat_power = on; break;
             case PluginId::Pvp: pvp = on; break;
+            case PluginId::Pets: pets = on; break;
         }
     }
 
@@ -106,7 +118,7 @@ struct PluginSwitches {
 };
 
 /// Every plugin on: the replay tool's and the tests' pipeline.
-inline constexpr PluginSwitches ALL_ON{true, true, true, true, true};
+inline constexpr PluginSwitches ALL_ON{true, true, true, true, true, true};
 
 /// The descriptor for `id`.
 [[nodiscard]] constexpr const PluginDescriptor& find(PluginId id) noexcept {

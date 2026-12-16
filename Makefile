@@ -221,6 +221,7 @@ check-maps:
 # npc_table.inc is generated from src/game/data/npcs.tsv, the same way.
 check-npcs:
 	@python3 tools/gen_npc_table.py --check
+	@python3 tools/gen_pet_table.py --check
 
 # effect_table.inc is generated from src/game/data/effects.tsv, the same way.
 check-effects:

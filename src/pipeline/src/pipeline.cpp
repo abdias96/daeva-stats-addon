@@ -40,6 +40,7 @@ void Pipeline::on_frame(const proto::Frame& frame) {
         } else {
             keep_for_meter(e);
         }
+        m_pets.on_event(e);
         if (m_plugins.auras) m_auras.on_event(e);
         if (m_plugins.ping) m_ping.on_event(e);
         if (m_plugins.combat_power) m_power.on_event(e);
@@ -106,6 +107,7 @@ void Pipeline::tick(Micros now) {
     if (m_plugins.ping) m_ping.tick(now);
     if (m_plugins.combat_power) m_power.tick(now);
     if (m_plugins.pvp) m_pvp.tick(now);
+    m_pets.tick(now);
 }
 
 void Pipeline::end_fight(meter::EndReason reason, Micros now) {
@@ -177,6 +179,7 @@ LiveSnapshot Pipeline::snapshot(Micros now) const {
     if (m_plugins.ping) s.ping = m_ping.snapshot(now);
     if (m_plugins.combat_power) s.power = m_power.snapshot(now);
     if (m_plugins.pvp) s.pvp = m_pvp.snapshot();
+    if (m_plugins.pets) s.pets = m_pets.snapshot();
     return s;
 }
 

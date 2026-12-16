@@ -11,6 +11,7 @@
 #include "pipeline/pipeline.hpp"
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -103,6 +104,9 @@ private:
     /// `pkt` to the recordings under way; nullptr on a quiet pass.
     void record(const capture::OwnedPacket* pkt, Micros now);
     void save_finished();
+    /// The pets' levels and souls to disk if they changed: every few seconds at most,
+    /// unless `at_once`.
+    void save_pets(bool at_once);
     /// Engine thread: settings from update_settings(), a clear request, and the
     /// saved fights to delete or keep.
     void apply_requests(Micros now);
@@ -134,6 +138,8 @@ private:
     capture::PcapngFileWriter m_recorder;
     capture::SessionRecorder m_sessions;
     meter::HistoryStore m_store;
+    uint64_t m_pets_saved_revision{0};
+    std::chrono::steady_clock::time_point m_pets_saved_at{};
 
     mutable std::mutex m_mutex;
     std::vector<meter::HistoryEntry> m_history;

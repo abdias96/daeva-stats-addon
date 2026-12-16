@@ -29,6 +29,8 @@ struct OverlayConditions {
     /// The local player fought another player since the map last changed
     /// (PvpSnapshot::fought_on_map), for the PvP overlay's hide_after_map_change.
     bool pvp_fought_on_map{false};
+    /// The pets overlay has no row to draw (PetLayout::rows), for its hide_when_empty.
+    bool pets_empty{false};
 };
 
 /// Whether the game counts as in front, for hide_when_game_unfocused, from process
@@ -69,5 +71,9 @@ struct OverlayConditions {
 /// hide_after_map_change. Players are fought outside dungeons above all (the Abyss),
 /// so it has no show_in_dungeons_only.
 [[nodiscard]] bool pvp_shown(const AppSettings& settings, const OverlayConditions& now) noexcept;
+
+/// Whether the pets overlay shows now: the Pets plugin's master switch first, then,
+/// while it is locked, its own hide_when_game_unfocused and hide_when_empty.
+[[nodiscard]] bool pets_shown(const AppSettings& settings, const OverlayConditions& now) noexcept;
 
 } // namespace aion2::app

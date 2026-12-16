@@ -399,9 +399,29 @@ struct AbyssPoints {
     uint64_t cap{0};
 };
 
+/// 00 90: the local player's pets, whole, sent as they enter the world. A pet not
+/// listed has no level and no souls.
+struct PetList {
+    struct Pet {
+        uint32_t id{0};
+        /// 0 to 3.
+        uint32_t level{0};
+        /// Souls towards the next level, not in all. 0 at the last level.
+        uint32_t points{0};
+        bool operator==(const Pet&) const = default;
+    };
+    std::vector<Pet> pets;
+};
+
+/// 0d 90: souls the local player just got for one pet. How many, not the total.
+struct PetSouls {
+    uint32_t pet_id{0};
+    uint32_t amount{0};
+};
+
 using Event = std::variant<Heartbeat, Identity, Position, Spawn, Death, LeftView, MapLoad, Damage, Tick, PartyRoster, RemainingHp,
                            BuffApplied, BuffRemoved, SkillUsed, CooldownSet, SkillCast, ChainOffered, ChainWithdrawn,
-                           Pong, WarMode, KillNotice, RankingPoints, AbyssPoints>;
+                           Pong, WarMode, KillNotice, RankingPoints, AbyssPoints, PetList, PetSouls>;
 
 struct ParsedEvent {
     Micros ts{0};

@@ -14,6 +14,8 @@ a plugin:
   pong, the jitter, the counter offset;
 - [`plugins/combat_power/AGENTS.md`](plugins/combat_power/AGENTS.md): other players'
   combat power as the game sends it, the target, the list;
+- [`plugins/pets/AGENTS.md`](plugins/pets/AGENTS.md): each pet's level and souls, and the
+  soul shop's rows read off the screen.
 - [`plugins/pvp/AGENTS.md`](plugins/pvp/AGENTS.md): kills, deaths and assists against
   other players, and the points each earned or cost.
 
@@ -181,6 +183,8 @@ plugins/combat_power/  aion2::combat_power (include prefix combat_power/; its AG
 plugins/pvp/     aion2::pvp (include prefix pvp/; its AGENTS.md and README.md)
     pvp_plugin, pvp_tracker (the local player's exchanges with enemies, each death
     read as their kill, death or assist, the points that came with it, the session)
+plugins/pets/    aion2::pets (include prefix pets/; its AGENTS.md and README.md)
+    pet_plugin, pet_book (levels and souls), pet_store (pets.json)
 src/pipeline/    aion2::pipeline   stream_demux (flows -> frames), pipeline (parser, then
                  each plugin switched on)
 src/app/         aion2::app
@@ -233,6 +237,7 @@ tools/gen_map_table.py           aion2.app's dungeon pages and questlog.gg's dun
                                  records → maps.tsv → map_table.inc (the same)
 tools/gen_npc_table.py           questlog.gg's NPC list, and aion2.app's monster and NPC
                                  pages for the ids it leaves out → npcs.tsv → npc_table.inc
+tools/gen_pet_table.py           AION2-pet-tracker's names (MIT) → pets.tsv → pet_table.inc
 tools/gen_cooldown_table.py      questlog.gg's skill records, and aion2.app's skill pages for
                                  the skills it has none of → cooldowns.tsv →
                                  cooldown_table.inc (the same)
@@ -1199,6 +1204,7 @@ capture, one tray and one updater, around them.
 | Ping | `plugins/ping` | the latency to the game server off the game's own pong, the heartbeats' jitter, a graph; the ping overlay | off |
 | Combat Power | `plugins/combat_power` | other players' combat power as the game sends it, with their Abyss rank and gear score: the target's, and the strongest in view (all of an arena's or a dungeon's), or the nearest, enemies first and in red (the other faction, in War Mode outside the Abyss and the instances, the other Abyss side, whoever fights the local player or their party), the transformed marked and a transformed enemy near warned of; the combat power overlay | off |
 | PvP | `plugins/pvp` | the local player's kills, deaths and assists against other players this session, off the game's notice of each death, with the ranking points and Abyss Points each earned or cost, the damage traded, and each opponent's rank, gear score, combat power and whether they were transformed; the PvP overlay | off |
+| Pets | `plugins/pets` | each pet's level and souls, off the game's own list, and the count beside each row of the soul shop, read off the screen | on |
 
 - **One table names them.** `include/aion2/plugin_registry.hpp` holds each plugin's id,
   name, description, config section and default switch; the sidebar, the dashboard,

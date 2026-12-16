@@ -24,7 +24,10 @@
 
 namespace aion2::app {
 
-enum class AppPage : uint8_t { Dashboard, Meter, Auras, Ping, Power, Pvp, Settings };
+/// The pets the Pets page lists.
+enum class PetFilter : uint8_t { All, InProgress, Maxed, NotStarted };
+
+enum class AppPage : uint8_t { Dashboard, Meter, Auras, Ping, Power, Pvp, Pets, Settings };
 
 /// The Combat Meter page's tabs, in their order.
 enum class MeterTab : int { Damage, Healing, Taken, Buffs, Casts, Timeline, Deaths, Settings };
@@ -68,6 +71,9 @@ struct AppViewState {
     /// The Auras page's search over the effects seen on the local player: part of a
     /// name, or of a number.
     std::string aura_search;
+    /// The Pets page's search, part of a name, and which pets it lists.
+    std::string pet_search;
+    PetFilter pet_filter{PetFilter::All};
 };
 
 /// One frame's inputs. Pointers may be null before the first snapshot.
@@ -123,6 +129,7 @@ struct AppActions {
     bool reset_ping_position{false};
     bool reset_power_position{false};
     bool reset_pvp_position{false};
+    bool reset_pets_position{false};
     /// Start the PvP session over: its tally and its feed (AppRuntime::request_pvp_reset).
     bool reset_pvp{false};
     OpenTarget open{OpenTarget::None};

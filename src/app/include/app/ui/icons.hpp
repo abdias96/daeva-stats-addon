@@ -65,4 +65,5 @@ constexpr unsigned short ICON_RANGE_MAX = 0xE529;
 #define ICON_TRASH     "\xee\x86\x8e" // trash-2 U+E18E
 #define ICON_DOWNLOAD  "\xee\x82\xb2" // download U+E0B2
 #define ICON_SEARCH    "\xee\x85\x91" // search U+E151
+#define ICON_PAW       "\xee\x93\xb5" // paw-print U+E4F5
 #define ICON_SPARKLE   "\xee\x90\x92" // sparkles U+E412

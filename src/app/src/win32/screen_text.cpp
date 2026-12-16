@@ -1,0 +1,196 @@
+#include "screen_text.hpp"
+
+#include "common/os/logger.hpp"
+#include "text_recognizer.hpp"
+
+#include <roapi.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <set>
+
+namespace aion2::app::win32 {
+
+namespace {
+
+using namespace std::chrono_literals;
+
+/// Between two readings with no shop on the screen, and with one.
+constexpr auto kIdle = 2000ms;
+constexpr auto kShop = 400ms;
+/// Below this height the picture is enlarged: the recognition misses small letters.
+constexpr int kSmallHeight = 1300;
+/// Lines about souls that go to the log, to see how the game words them.
+constexpr size_t kMaxLogged = 40;
+
+/// A picture of a screen area: brightness bytes, `scale` times its size.
+struct Picture {
+    std::vector<uint8_t> gray;
+    int width{0};
+    int height{0};
+    float scale{1.0f};
+};
+
+bool client_area(HWND hwnd, RECT& area) {
+    POINT corner{0, 0};
+    if (!IsWindow(hwnd) || IsIconic(hwnd) || !GetClientRect(hwnd, &area) || !ClientToScreen(hwnd, &corner)) return false;
+    OffsetRect(&area, corner.x, corner.y);
+    return area.right - area.left >= 320 && area.bottom - area.top >= 200;
+}
+
+bool take_picture(const RECT& area, const std::vector<RECT>& covered, int max_side, Picture& out) {
+    const int from_w = area.right - area.left;
+    const int from_h = area.bottom - area.top;
+    float scale = from_h < kSmallHeight ? 1.5f : 1.0f;
+    scale = std::min(scale, static_cast<float>(max_side) / static_cast<float>(std::max(from_w, from_h)));
+    const int w = static_cast<int>(static_cast<float>(from_w) * scale);
+    const int h = static_cast<int>(static_cast<float>(from_h) * scale);
+
+    HDC screen = GetDC(nullptr);
+    if (screen == nullptr) return false;
+    HDC memory = CreateCompatibleDC(screen);
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(info.bmiHeader);
+    info.bmiHeader.biWidth = w;
+    info.bmiHeader.biHeight = -h;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP bitmap = memory != nullptr ? CreateDIBSection(screen, &info, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+    bool ok = false;
+    if (bitmap != nullptr) {
+        HGDIOBJ old = SelectObject(memory, bitmap);
+        SetStretchBltMode(memory, HALFTONE);
+        ok = scale == 1.0f ? BitBlt(memory, 0, 0, w, h, screen, area.left, area.top, SRCCOPY) != 0
+                           : StretchBlt(memory, 0, 0, w, h, screen, area.left, area.top, from_w, from_h, SRCCOPY) != 0;
+        for (const RECT& r : covered) {
+            const RECT hole{static_cast<LONG>(static_cast<float>(r.left - area.left) * scale),
+                            static_cast<LONG>(static_cast<float>(r.top - area.top) * scale),
+                            static_cast<LONG>(static_cast<float>(r.right - area.left) * scale),
+                            static_cast<LONG>(static_cast<float>(r.bottom - area.top) * scale)};
+            FillRect(memory, &hole, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+        }
+        GdiFlush();
+        if (ok) {
+            // The brightest channel: names coloured by rarity stay bright on the dark window.
+            const auto* px = static_cast<const uint8_t*>(bits);
+            const size_t count = static_cast<size_t>(w) * static_cast<size_t>(h);
+            out.gray.resize(count);
+            for (size_t i = 0; i < count; ++i) {
+                out.gray[i] = std::max({px[i * 4], px[i * 4 + 1], px[i * 4 + 2]});
+            }
+            out.width = w;
+            out.height = h;
+            out.scale = scale;
+        }
+        SelectObject(memory, old);
+        DeleteObject(bitmap);
+    }
+    if (memory != nullptr) DeleteDC(memory);
+    ReleaseDC(nullptr, screen);
+    return ok;
+}
+
+/// Logs each line that speaks of souls once, and how many rows came of the picture.
+void log_lines(const std::vector<TextLine>& lines, size_t rows, std::set<std::string>& logged) {
+    for (const TextLine& line : lines) {
+        std::string text;
+        for (const TextWord& word : line) text += (text.empty() ? "" : " ") + word.text;
+        std::string lower = text;
+        std::transform(lower.begin(), lower.end(), lower.begin(),
+                       [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; });
+        if (lower.find("soul") == std::string::npos && lower.find("alma") == std::string::npos) continue;
+        if (logged.size() >= kMaxLogged || !logged.insert(text).second) continue;
+        os::Logger::info("Soul shop: read \"" + text + "\" (" + std::to_string(rows) + " rows in view)");
+    }
+}
+
+} // namespace
+
+ScreenText::~ScreenText() { stop(); }
+
+void ScreenText::watch(HWND game, std::vector<RECT> covered) {
+    const std::lock_guard lock(m_mutex);
+    if (game != nullptr && !m_thread.joinable()) {
+        m_stop = false;
+        m_thread = std::thread([this] { run(); });
+    }
+    const bool changed = game != m_game;
+    m_game = game;
+    m_covered = std::move(covered);
+    if (game == nullptr) m_reading.rows.clear();
+    if (changed) m_wake.notify_all();
+}
+
+ShopReading ScreenText::reading() const {
+    const std::lock_guard lock(m_mutex);
+    return m_reading;
+}
+
+std::string ScreenText::error() const {
+    const std::lock_guard lock(m_mutex);
+    return m_error;
+}
+
+void ScreenText::stop() {
+    {
+        const std::lock_guard lock(m_mutex);
+        m_stop = true;
+    }
+    m_wake.notify_all();
+    if (m_thread.joinable()) m_thread.join();
+}
+
+void ScreenText::run() {
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST);
+    const HRESULT apartment = RoInitialize(RO_INIT_MULTITHREADED);
+    {
+        TextRecognizer recognizer;
+        std::string error;
+        std::set<std::string> logged;
+        const bool ready = recognizer.create(error);
+        if (!ready) {
+            os::Logger::warn(error);
+            const std::lock_guard lock(m_mutex);
+            m_error = error;
+        }
+        std::unique_lock lock(m_mutex);
+        while (!m_stop && ready) {
+            if (m_game == nullptr) {
+                m_wake.wait(lock);
+                continue;
+            }
+            const HWND game = m_game;
+            const std::vector<RECT> covered = m_covered;
+            lock.unlock();
+
+            ShopReading next;
+            Picture picture;
+            std::vector<TextLine> lines;
+            if (client_area(game, next.area) && take_picture(next.area, covered, recognizer.max_side(), picture) &&
+                recognizer.read(picture.gray, picture.width, picture.height, lines, error)) {
+                next.rows = find_shop_rows(lines);
+                for (ShopMatch& row : next.rows) {
+                    row.rect = {row.rect.x / picture.scale, row.rect.y / picture.scale, row.rect.w / picture.scale,
+                                row.rect.h / picture.scale};
+                }
+                log_lines(lines, next.rows.size(), logged);
+            } else if (!error.empty()) {
+                os::Logger::warn(error);
+                error.clear();
+            }
+
+            lock.lock();
+            // Asked to stop meanwhile: what was read is of a window no longer in front.
+            if (m_game != game) continue;
+            const auto pause = next.rows.empty() ? kIdle : kShop;
+            m_reading = std::move(next);
+            m_wake.wait_for(lock, pause, [&] { return m_stop || m_game != game; });
+        }
+    }
+    if (SUCCEEDED(apartment)) RoUninitialize();
+}
+
+} // namespace aion2::app::win32

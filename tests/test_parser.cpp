@@ -419,6 +419,30 @@ TEST_CASE(Parser, AKillNoticeOfAnotherShapeFails) {
     TEST_ASSERT_FALSE(is_legion_name(std::string("bad\xFF", 4)));
 }
 
+TEST_CASE(Parser, PetsComeWithTheirLevelsAndSouls) {
+    PacketParser p;
+    const PetList list =
+        only<PetList>(parse_one(p, opcode::PetList, pet_list_body({{1167, 2}, {1128, 3}, {1011, 0}}, {{1167, 67}})));
+    TEST_ASSERT_EQ(list.pets.size(), size_t{3});
+    for (const auto& pet : list.pets) {
+        if (pet.id == 1167) {
+            TEST_ASSERT_EQ(pet.level, 2u);
+            TEST_ASSERT_EQ(pet.points, 67u);
+        } else {
+            TEST_ASSERT_EQ(pet.points, 0u);
+        }
+    }
+    const PetSouls souls = only<PetSouls>(parse_one(p, opcode::PetSouls, pet_souls_body(1167, 4)));
+    TEST_ASSERT_EQ(souls.pet_id, 1167u);
+    TEST_ASSERT_EQ(souls.amount, 4u);
+    TEST_ASSERT_EQ(p.stats().failed, uint64_t{0});
+    // Cut short, it is a failure to look at, not a shorter list.
+    Bytes cut = pet_list_body({{1167, 2}, {1128, 3}}, {{1167, 67}});
+    cut.resize(20);
+    TEST_ASSERT(parse_one(p, opcode::PetList, cut).empty());
+    TEST_ASSERT_EQ(p.stats().failed, uint64_t{1});
+}
+
 TEST_CASE(Parser, RankingAndAbyssPointsAreTheLocalPlayersTotals) {
     PacketParser p;
     // The pvp-map20 capture's death: 1,298,963 less 1,000.

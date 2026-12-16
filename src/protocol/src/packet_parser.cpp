@@ -37,6 +37,10 @@ constexpr float kMaxCoordinate = 1.0e7f;
 /// The most Abyss Points, or a cap on them, believed: the captures' cap was
 /// 4,500,000.
 constexpr uint64_t kMaxAbyssPoints = 1'000'000'000;
+// Pets: 207 named so far, three levels, 75 souls the dearest of them.
+constexpr uint64_t kMaxPets = 2'000;
+constexpr uint32_t kMaxPetLevel = 3;
+constexpr uint32_t kMaxPetSouls = 100'000;
 constexpr size_t kPartyMemberPrefix = 10;  // mask, slot, account u64
 /// 00 8D kinds, and the stats that are current and max HP.
 constexpr uint8_t kValuesSelf = 1;
@@ -475,6 +479,8 @@ void PacketParser::parse(const Frame& frame, std::vector<ParsedEvent>& out) {
         case opcode::KillNotice:
         case opcode::RankingPoints:
         case opcode::AbyssPoints:
+        case opcode::PetList:
+        case opcode::PetSouls:
         case opcode::MapLoad:
         case opcode::Damage:
         case opcode::Tick:
@@ -631,6 +637,47 @@ bool PacketParser::parse_known(const Frame& frame, std::vector<ParsedEvent>& out
             a.cap = r.u64le();
             if (!r.ok() || !r.at_end() || a.total > kMaxAbyssPoints || a.cap > kMaxAbyssPoints) return false;
             emit(a);
+            return true;
+        }
+        case opcode::PetList: {
+            // An unknown u32, the levels, then the souls. More follows that nothing
+            // here reads, so the body may run on past them.
+            r.skip(4);
+            PetList list;
+            const uint64_t levels = r.varint();
+            if (!r.ok() || levels > kMaxPets) return false;
+            for (uint64_t i = 0; i < levels; ++i) {
+                PetList::Pet pet;
+                pet.id = r.u32le();
+                const uint32_t again = r.u32le();
+                pet.level = r.u32le();
+                if (!r.ok() || pet.id == 0 || again != pet.id || pet.level > kMaxPetLevel) return false;
+                list.pets.push_back(pet);
+            }
+            const uint64_t points = r.varint();
+            if (!r.ok() || points > kMaxPets) return false;
+            for (uint64_t i = 0; i < points; ++i) {
+                const uint32_t id = r.u32le();
+                const uint32_t souls = r.u32le();
+                if (!r.ok() || id == 0 || souls > kMaxPetSouls) return false;
+                const auto it = std::find_if(list.pets.begin(), list.pets.end(),
+                                             [id](const PetList::Pet& p) { return p.id == id; });
+                if (it != list.pets.end()) {
+                    it->points = souls;
+                } else {
+                    list.pets.push_back({id, 0, souls});
+                }
+            }
+            emit(std::move(list));
+            return true;
+        }
+        case opcode::PetSouls: {
+            const uint8_t kind = r.u8();
+            PetSouls s;
+            s.pet_id = r.u32le();
+            s.amount = r.u32le();
+            if (!r.ok() || kind != 1 || s.pet_id == 0 || s.amount == 0 || s.amount > kMaxPetSouls) return false;
+            emit(s);
             return true;
         }
         case opcode::MapLoad: {

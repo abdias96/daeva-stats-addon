@@ -54,7 +54,7 @@ find_package(Threads REQUIRED)
 
 # -----------------------------------------------------------------------------
 # Layers (AGENTS.md): common <- capture, protocol <- game <- each plugin
-# (plugins/combat_meter, plugins/auras, plugins/ping, plugins/combat_power) <- pipeline <- app. Each
+# (plugins/combat_meter, plugins/auras, plugins/ping, plugins/combat_power, plugins/pets) <- pipeline <- app. Each
 # publishes only its own include root, so an #include across the layering does not
 # compile, and no plugin links another.
 # -----------------------------------------------------------------------------
@@ -112,10 +112,15 @@ add_library(aion2_pvp STATIC ${AION2_PVP_SOURCES})
 target_include_directories(aion2_pvp PUBLIC plugins/pvp/include)
 target_link_libraries(aion2_pvp PUBLIC aion2_game PRIVATE aion2_warnings)
 
+file(GLOB AION2_PETS_SOURCES CONFIGURE_DEPENDS plugins/pets/src/*.cpp)
+add_library(aion2_pets STATIC ${AION2_PETS_SOURCES})
+target_include_directories(aion2_pets PUBLIC plugins/pets/include)
+target_link_libraries(aion2_pets PUBLIC aion2_game PRIVATE aion2_warnings)
+
 file(GLOB AION2_PIPELINE_SOURCES CONFIGURE_DEPENDS src/pipeline/src/*.cpp)
 add_library(aion2_pipeline STATIC ${AION2_PIPELINE_SOURCES})
 target_include_directories(aion2_pipeline PUBLIC src/pipeline/include)
-target_link_libraries(aion2_pipeline PUBLIC aion2_capture aion2_meter aion2_auras aion2_ping aion2_combat_power aion2_pvp
+target_link_libraries(aion2_pipeline PUBLIC aion2_capture aion2_meter aion2_auras aion2_ping aion2_combat_power aion2_pvp aion2_pets
                       PRIVATE aion2_warnings)
 
 # Dear ImGui with its Win32 and DX11 backends: Windows only. Its headers are SYSTEM
@@ -169,11 +174,13 @@ if(AION2_WINDOWS)
         src/app/src/win32/main.cpp
         src/app/src/win32/app_window.cpp
         src/app/src/win32/overlay_window.cpp
+        src/app/src/win32/screen_text.cpp
+        src/app/src/win32/text_recognizer.cpp
         src/app/resources/app.rc
     )
     # The target keeps upstream's name, for merges; what it builds is ours.
     set_target_properties(aion2-combat-meter PROPERTIES OUTPUT_NAME daeva-stats)
-    target_link_libraries(aion2-combat-meter PRIVATE aion2_app_core aion2_warnings d3d11 dxgi dwmapi)
+    target_link_libraries(aion2-combat-meter PRIVATE aion2_app_core aion2_warnings d3d11 dxgi dwmapi runtimeobject)
     if(MSVC)
         # app.rc embeds app.manifest; the linker must not add a second one.
         target_link_options(aion2-combat-meter PRIVATE "/MANIFEST:NO")

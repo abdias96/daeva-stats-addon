@@ -20,6 +20,7 @@ constexpr const char* kAuras = aion2::plugins::AURAS.config_section;
 constexpr const char* kPing = aion2::plugins::PING.config_section;
 constexpr const char* kPower = aion2::plugins::COMBAT_POWER.config_section;
 constexpr const char* kPvp = aion2::plugins::PVP.config_section;
+constexpr const char* kPets = aion2::plugins::PETS.config_section;
 constexpr const char* kMeter = aion2::plugins::COMBAT_METER.config_section;
 constexpr const char* kHistory = "history";
 constexpr const char* kDaeva = "daeva_stats";
@@ -167,6 +168,12 @@ void sanitize(AppSettings& s) {
     s.pvp.width = std::clamp(s.pvp.width, 200, 4000);
     s.pvp.height = std::clamp(s.pvp.height, 90, 4000);
     s.pvp.feed_rows = std::clamp(s.pvp.feed_rows, kMinPvpFeed, kMaxPvpFeed);
+    s.pets.background_opacity = std::clamp(s.pets.background_opacity, 0.0f, 1.0f);
+    s.pets.opacity = std::clamp(s.pets.opacity, kMinOverlayOpacity, 1.0f);
+    s.pets.scale = std::clamp(s.pets.scale, 0.6f, 2.5f);
+    s.pets.width = std::clamp(s.pets.width, 200, 4000);
+    s.pets.height = std::clamp(s.pets.height, 60, 4000);
+    s.pets.rows = std::clamp(s.pets.rows, kMinPetRows, kMaxPetRows);
     s.meter.idle_timeout_s = std::clamp(s.meter.idle_timeout_s, 2.0, 600.0);
     s.meter.boss_idle_timeout_s = std::clamp(s.meter.boss_idle_timeout_s, s.meter.idle_timeout_s, 1800.0);
     s.meter.capture_lost_s = std::clamp(s.meter.capture_lost_s, 5.0, 600.0);
@@ -212,6 +219,9 @@ config::JsonValue settings_to_json(const AppSettings& s) {
     config::JsonValue pvp;
     config::write_keys<PvpSettings>(kPvpKeys, s.pvp, pvp);
     root[kPvp] = std::move(pvp);
+    config::JsonValue pets;
+    config::write_keys<PetSettings>(kPetKeys, s.pets, pets);
+    root[kPets] = std::move(pets);
     config::JsonValue meter;
     config::write_keys<meter::MeterSettings>(meter::kMeterSettingKeys, s.meter, meter);
     root[kMeter] = std::move(meter);
@@ -252,6 +262,7 @@ AppSettings settings_from_json(const config::JsonValue& json) {
     config::read_keys<PowerSettings>(kPowerKeys, json[kPower], s.power);
     read_legacy_opacity(json[kPower], s.power.background_opacity, s.power.opacity);
     config::read_keys<PvpSettings>(kPvpKeys, json[kPvp], s.pvp);
+    config::read_keys<PetSettings>(kPetKeys, json[kPets], s.pets);
     config::read_keys<meter::MeterSettings>(meter::kMeterSettingKeys, json[kMeter], s.meter);
     config::read_keys<HistorySettings>(kHistoryKeys, json[kHistory], s.history);
     s.daeva.enabled = json[kDaeva]["enabled"].as_bool(false);

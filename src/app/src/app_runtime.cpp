@@ -1,7 +1,9 @@
 #include "app/app_runtime.hpp"
 
+#include "common/config/json_file.hpp"
 #include "common/os/logger.hpp"
 #include "common/time_format.hpp"
+#include "pets/pet_store.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -11,6 +13,7 @@ namespace aion2::app {
 namespace {
 
 constexpr auto kPopTimeout = std::chrono::milliseconds(20);
+constexpr auto kPetsSaveEvery = std::chrono::seconds(5);
 
 pipeline::PipelineOptions pipeline_options(const AppSettings& s) {
     pipeline::PipelineOptions o;
@@ -31,6 +34,10 @@ AppRuntime::AppRuntime(AppSettings settings, std::filesystem::path data_dir)
       m_store(m_data_dir / "history") {
     m_history = m_store.load_index();
     m_history_revision = 1;
+    if (const auto pets = config::read_json_file(m_data_dir / "pets.json")) {
+        m_pipeline.load_pets(aion2::pets::library_from(*pets));
+        m_pets_saved_revision = m_pipeline.pet_plugin().library_revision();
+    }
 }
 
 AppRuntime::~AppRuntime() { stop(); }
@@ -121,6 +128,7 @@ void AppRuntime::run() {
             last_tick = now;
         }
         save_finished();
+        save_pets(false);
 
         // Published on capture time, once more whenever the queue runs dry so a
         // replay at full speed still ends on its final state, and after a manual end
@@ -141,6 +149,7 @@ void AppRuntime::run() {
     }
     m_pipeline.end_fight(meter::EndReason::Manual, last_packet);
     save_finished();
+    save_pets(true);
     if (m_recorder.is_open()) m_recorder.close();
     m_sessions.close();
     m_keeping_session = false;
@@ -271,6 +280,19 @@ void AppRuntime::save_finished() {
         std::count_if(index.begin(), index.end(), [](const meter::HistoryEntry& e) { return !e.kept; }));
     if (unkept > keep + static_cast<size_t>(kPruneSlack)) m_store.prune(keep);
     reload_history();
+}
+
+void AppRuntime::save_pets(bool at_once) {
+    const aion2::pets::PetPlugin& pets = m_pipeline.pet_plugin();
+    if (pets.library_revision() == m_pets_saved_revision) return;
+    // Souls come with nearly every kill: not a write for each.
+    const auto now = std::chrono::steady_clock::now();
+    if (!at_once && now < m_pets_saved_at + kPetsSaveEvery) return;
+    m_pets_saved_at = now;
+    m_pets_saved_revision = pets.library_revision();
+    const std::string error =
+        config::write_json_atomic(m_data_dir / "pets.json", aion2::pets::to_json(pets.library()));
+    if (!error.empty()) os::Logger::error("cannot save the pets: " + error);
 }
 
 std::vector<meter::HistoryEntry> AppRuntime::history() const {

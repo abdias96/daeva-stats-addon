@@ -1,0 +1,59 @@
+#pragma once
+
+#include "app/shop_reader.hpp"
+
+#include <windows.h>
+
+#include <atomic>
+#include <condition_variable>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace aion2::app::win32 {
+
+/// The soul shop's rows as last read, in pixels of `area`, the game's client
+/// rectangle on the screen when it was.
+struct ShopReading {
+    RECT area{};
+    std::vector<ShopMatch> rows;
+};
+
+/**
+ * @brief Reads the soul shop's rows off the game's window, on a thread of its own.
+ *
+ * It copies the window's picture from the screen, as a screenshot does, and has
+ * Windows' own text recognition (Windows.Media.Ocr) read it. The picture stays in
+ * memory until the next one. Nothing is read while it is not asked to: the main loop
+ * asks only with the game in front, out of a fight, with the pets known.
+ */
+class ScreenText {
+public:
+    ScreenText() = default;
+    ~ScreenText();
+    ScreenText(const ScreenText&) = delete;
+    ScreenText& operator=(const ScreenText&) = delete;
+
+    /// The game's window to read, or nullptr to stop. `covered` are the meter's own
+    /// windows on the screen, left out of the picture. Starts the thread when first needed.
+    void watch(HWND game, std::vector<RECT> covered);
+    [[nodiscard]] ShopReading reading() const;
+    /// Why nothing can be read, such as no recognition language installed. Empty while it works.
+    [[nodiscard]] std::string error() const;
+    void stop();
+
+private:
+    void run();
+
+    mutable std::mutex m_mutex;
+    std::condition_variable m_wake;
+    std::thread m_thread;
+    HWND m_game{nullptr};
+    std::vector<RECT> m_covered;
+    ShopReading m_reading;
+    std::string m_error;
+    bool m_stop{false};
+};
+
+} // namespace aion2::app::win32

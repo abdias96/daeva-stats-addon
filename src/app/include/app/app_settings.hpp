@@ -260,6 +260,41 @@ struct PvpSettings {
 inline constexpr int kMinPvpFeed = 1;
 inline constexpr int kMaxPvpFeed = 10;
 
+/// The Pets plugin's overlay: the pets whose souls came in last, each with its level
+/// and what it still needs (pets_view.hpp), and the counts drawn over the soul shop
+/// (shop_reader.hpp). The plugin's master switch (AppSettings::plugins) shows and
+/// hides both.
+struct PetSettings {
+    /// Locked: click-through, and cannot be moved or resized.
+    bool locked{false};
+    float background_opacity{0.55f};
+    /// The whole overlay: kMinOverlayOpacity to 1.
+    float opacity{1.0f};
+    float scale{1.0f};
+    /// Screen position and size; x and y of -1 place it under the PvP's default spot.
+    int x{-1};
+    int y{-1};
+    int width{360};
+    int height{200};
+    /// The pets listed: the last `rows` that got souls.
+    int rows{4};
+    /// Pets at the last level are left out of the overlay: their souls add nothing.
+    bool hide_maxed{true};
+    /// The Spanish client's names instead of the English one's.
+    bool spanish_names{false};
+    /// Each pet's level and souls beside its row in the soul shop, read off the
+    /// game's window.
+    bool shop_counts{true};
+    /// As the meter overlay's: while locked, hidden while neither the game nor one of
+    /// the meter's windows is in front.
+    bool hide_when_game_unfocused{false};
+    /// While locked, hidden until souls come in.
+    bool hide_when_empty{true};
+};
+
+inline constexpr int kMinPetRows = 1;
+inline constexpr int kMaxPetRows = 10;
+
 struct HistorySettings {
     /// Saved fights kept on disk; the oldest go first.
     int max_fights{500};
@@ -314,6 +349,7 @@ struct AppSettings {
     PingSettings ping;
     PowerSettings power;
     PvpSettings pvp;
+    PetSettings pets;
     /// Spelled from aion2:: because GCC rejects a member named `meter` after an
     /// unqualified `meter::` in the same class ("changes meaning").
     aion2::meter::MeterSettings meter;
@@ -438,6 +474,23 @@ inline constexpr std::array<config::ConfigKey<PvpSettings>, 15> kPvpKeys{{
     config::field<PvpSettings, &PvpSettings::hide_when_game_unfocused>("hide_when_game_unfocused"),
     config::field<PvpSettings, &PvpSettings::hide_when_empty>("hide_when_empty"),
     config::field<PvpSettings, &PvpSettings::hide_after_map_change>("hide_after_map_change"),
+}};
+
+inline constexpr std::array<config::ConfigKey<PetSettings>, 14> kPetKeys{{
+    config::field<PetSettings, &PetSettings::locked>("locked"),
+    config::field<PetSettings, &PetSettings::background_opacity>("background_opacity"),
+    config::field<PetSettings, &PetSettings::opacity>("opacity"),
+    config::field<PetSettings, &PetSettings::scale>("scale"),
+    config::field<PetSettings, &PetSettings::x>("x"),
+    config::field<PetSettings, &PetSettings::y>("y"),
+    config::field<PetSettings, &PetSettings::width>("width"),
+    config::field<PetSettings, &PetSettings::height>("height"),
+    config::field<PetSettings, &PetSettings::rows>("rows"),
+    config::field<PetSettings, &PetSettings::hide_maxed>("hide_maxed"),
+    config::field<PetSettings, &PetSettings::spanish_names>("spanish_names"),
+    config::field<PetSettings, &PetSettings::shop_counts>("shop_counts"),
+    config::field<PetSettings, &PetSettings::hide_when_game_unfocused>("hide_when_game_unfocused"),
+    config::field<PetSettings, &PetSettings::hide_when_empty>("hide_when_empty"),
 }};
 
 /// The ping thresholds' range, in ms. The red one is never under the amber one.

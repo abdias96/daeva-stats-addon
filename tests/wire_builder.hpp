@@ -765,6 +765,34 @@ inline Bytes abyss_points_body(uint64_t total, uint64_t cap) {
     return b;
 }
 
+/// 00 90: every pet with its level, then the souls towards the next one of those that
+/// have any. Each entry is {id, level} and {id, souls}.
+inline Bytes pet_list_body(std::initializer_list<std::pair<uint32_t, uint32_t>> levels,
+                           std::initializer_list<std::pair<uint32_t, uint32_t>> souls) {
+    Bytes b;
+    put_le32(b, 0x0102'0304);
+    put_varint(b, levels.size());
+    for (const auto& [id, level] : levels) {
+        put_le32(b, id);
+        put_le32(b, id);
+        put_le32(b, level);
+    }
+    put_varint(b, souls.size());
+    for (const auto& [id, amount] : souls) {
+        put_le32(b, id);
+        put_le32(b, amount);
+    }
+    return b;
+}
+
+/// 0d 90: souls that came in for one pet.
+inline Bytes pet_souls_body(uint32_t pet_id, uint32_t amount) {
+    Bytes b{0x01};
+    put_le32(b, pet_id);
+    put_le32(b, amount);
+    return b;
+}
+
 inline Bytes map_load_body(uint32_t load_count, uint32_t map_id) {
     Bytes b;
     put_le32(b, load_count);

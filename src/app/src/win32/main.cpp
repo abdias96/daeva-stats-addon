@@ -4,6 +4,7 @@
 
 #include "app_window.hpp"
 #include "overlay_window.hpp"
+#include "screen_text.hpp"
 
 #include "aion2/version.hpp"
 #include "app/app_runtime.hpp"
@@ -12,6 +13,7 @@
 #include "app/overlay_visibility.hpp"
 #include "app/ping_view.hpp"
 #include "app/power_view.hpp"
+#include "app/pets_view.hpp"
 #include "app/pvp_view.hpp"
 #include "app/daeva_link.hpp"
 #include "app/updater.hpp"
@@ -91,6 +93,34 @@ CommandLine parse_command_line() {
     }
     LocalFree(argv);
     return cl;
+}
+
+/// The game's window when it is the one in front, or nullptr.
+HWND game_window_in_front(const std::vector<uint32_t>& game_pids) {
+    HWND fg = GetForegroundWindow();
+    if (fg == nullptr) return nullptr;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    return std::find(game_pids.begin(), game_pids.end(), static_cast<uint32_t>(pid)) != game_pids.end() ? fg : nullptr;
+}
+
+/// The part of the screen the shop's counts need: its rows, and room for the counts to
+/// their right. Not the whole game, which may then keep presenting straight to the screen.
+RECT shop_labels_area(const app::win32::ShopReading& shop, float dpi_scale) {
+    float left = shop.rows.front().rect.x;
+    float top = shop.rows.front().rect.y;
+    float right = left;
+    float bottom = top;
+    for (const app::ShopMatch& row : shop.rows) {
+        left = std::min(left, row.rect.x);
+        top = std::min(top, row.rect.y);
+        right = std::max(right, row.rect.right());
+        bottom = std::max(bottom, row.rect.bottom());
+    }
+    const LONG margin = static_cast<LONG>(16.0f * dpi_scale);
+    const LONG text = static_cast<LONG>(260.0f * dpi_scale);
+    return {shop.area.left + static_cast<LONG>(left) - margin, shop.area.top + static_cast<LONG>(top) - margin,
+            shop.area.left + static_cast<LONG>(right) + text, shop.area.top + static_cast<LONG>(bottom) + margin};
 }
 
 /// Whether the game is running and in front (app::foreground_is_game), by process id
@@ -204,6 +234,21 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         pvp_window.create(app::win32::placement_of(settings.pvp, settings.plugins.pvp), L"Daeva Stats PvP",
                           false, pvp_error);
     if (!have_pvp) os::Logger::error(pvp_error);
+    app::win32::OverlayWindow pets_window;
+    std::string pets_error;
+    const bool have_pets = pets_window.create(app::win32::placement_of(settings.pets, settings.plugins.pets),
+                                              L"Daeva Stats Pets", false, pets_error);
+    if (!have_pets) os::Logger::error(pets_error);
+    // The counts over the soul shop: never clickable, shown only while a shop is read.
+    app::win32::OverlayWindow shop_window;
+    std::string shop_error;
+    app::win32::OverlayPlacement shop_placement;
+    shop_placement.locked = true;
+    shop_placement.visible = false;
+    const bool have_shop = shop_window.create(shop_placement, L"Daeva Stats Soul Shop", false, shop_error);
+    if (have_shop) shop_window.exclude_from_capture();
+    else os::Logger::error(shop_error);
+    app::win32::ScreenText shop_text;
     // The app window is a convenience: without it the overlay and the tray still work.
     app::win32::AppWindow app_window;
     std::string app_error;
@@ -231,6 +276,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         if (have_power) power_window.set_locked(locked);
         settings.pvp.locked = locked;
         if (have_pvp) pvp_window.set_locked(locked);
+        settings.pets.locked = locked;
+        if (have_pets) pets_window.set_locked(locked);
         settings_dirty = true;
     };
     // The window follows overlay_shown() each frame; this is the user's switch.
@@ -275,6 +322,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         if (have_ping && ping_window.locked() != settings.ping.locked) ping_window.set_locked(settings.ping.locked);
         if (have_power && power_window.locked() != settings.power.locked) power_window.set_locked(settings.power.locked);
         if (have_pvp && pvp_window.locked() != settings.pvp.locked) pvp_window.set_locked(settings.pvp.locked);
+        if (have_pets && pets_window.locked() != settings.pets.locked) pets_window.set_locked(settings.pets.locked);
     };
 
     window.on_hotkey = [&](app::win32::Hotkey key) {
@@ -322,6 +370,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         settings.pvp.y = r.top;
         settings.pvp.width = r.right - r.left;
         settings.pvp.height = r.bottom - r.top;
+        settings_dirty = true;
+    };
+    pets_window.on_geometry_changed = [&] {
+        const RECT r = pets_window.screen_rect();
+        settings.pets.x = r.left;
+        settings.pets.y = r.top;
+        settings.pets.width = r.right - r.left;
+        settings.pets.height = r.bottom - r.top;
         settings_dirty = true;
     };
 
@@ -522,6 +578,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 settings.pvp.y = -1;
                 save_now();
             }
+            if (actions.reset_pets_position && have_pets) {
+                pets_window.reset_position();
+                settings.pets.x = -1;
+                settings.pets.y = -1;
+                save_now();
+            }
             if (actions.reset_pvp) runtime.request_pvp_reset();
             open_target(actions.open);
             if (actions.check_daeva && daeva) {
@@ -550,6 +612,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         conditions.pvp_empty = settings.plugins.pvp && settings.pvp.hide_when_empty &&
                                app::pvp_layout(snapshot != nullptr ? snapshot->pvp : pvp::PvpSnapshot{}, settings.pvp)
                                    .empty;
+        conditions.pets_empty =
+            settings.plugins.pets && settings.pets.hide_when_empty &&
+            (snapshot == nullptr || app::pet_layout(snapshot->pets, settings.pets).rows.empty());
         conditions.pvp_fought_on_map = snapshot != nullptr && snapshot->pvp.fought_on_map;
         if (const bool shown = app::overlay_shown(settings, conditions); shown != window.visible()) {
             window.set_visible(shown);
@@ -676,6 +741,58 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             }
         }
 
+        if (have_pets) {
+            if (const bool shown = app::pets_shown(settings, conditions); shown != pets_window.visible()) {
+                pets_window.set_visible(shown);
+            }
+            if (pets_window.visible()) {
+                app::PetFrameInput input;
+                input.snapshot = snapshot.get();
+                input.settings = &settings.pets;
+                const app::OverlayActions actions =
+                    pets_window.render(settings.pets.scale, settings.pets.opacity, [&](float scale) {
+                        input.scale = scale;
+                        return app::draw_pets(input);
+                    });
+                if (actions.lock) {
+                    settings.pets.locked = true;
+                    pets_window.set_locked(true);
+                    settings_dirty = true;
+                }
+                if (actions.open_app) open_app();
+            }
+        }
+
+        if (have_shop) {
+            // Read only with something to say: the pets known, the game itself in front
+            // and no fight going on.
+            const bool wanted = settings.plugins.pets && settings.pets.shop_counts && snapshot != nullptr &&
+                                snapshot->pets.known && !snapshot->fight.live;
+            const HWND game = wanted ? game_window_in_front(game_pids) : nullptr;
+            std::vector<RECT> covered;
+            if (game != nullptr) {
+                for (const app::win32::OverlayWindow* w :
+                     {&window, &aura_window, &ping_window, &power_window, &pvp_window, &pets_window}) {
+                    if (w->visible()) covered.push_back(w->screen_rect());
+                }
+            }
+            shop_text.watch(game, std::move(covered));
+            const app::win32::ShopReading shop = shop_text.reading();
+            const bool shown = game != nullptr && !shop.rows.empty();
+            if (shown) {
+                const RECT area = shop_labels_area(shop, shop_window.dpi_scale());
+                shop_window.cover(area);
+                if (!shop_window.visible()) shop_window.set_visible(true);
+                shop_window.render(1.0f, 1.0f, [&](float) {
+                    app::draw_shop_counts(shop.rows, snapshot->pets.book, static_cast<float>(area.left - shop.area.left),
+                                          static_cast<float>(area.top - shop.area.top));
+                    return app::OverlayActions{};
+                });
+            } else if (shop_window.visible()) {
+                shop_window.set_visible(false);
+            }
+        }
+
         if (Clock::now() - last_housekeeping >= kHousekeeping) {
             last_housekeeping = Clock::now();
             window.keep_on_top();
@@ -683,9 +800,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             if (have_ping) ping_window.keep_on_top();
             if (have_power) power_window.keep_on_top();
             if (have_pvp) pvp_window.keep_on_top();
+            if (have_pets) pets_window.keep_on_top();
+            if (have_shop) shop_window.keep_on_top();
             if (settings.overlay.hide_when_game_unfocused || settings.auras.hide_when_game_unfocused ||
                 settings.ping.hide_when_game_unfocused || settings.power.hide_when_game_unfocused ||
-                settings.pvp.hide_when_game_unfocused) {
+                settings.pvp.hide_when_game_unfocused || settings.pets.hide_when_game_unfocused ||
+                (settings.plugins.pets && settings.pets.shop_counts)) {
                 game_pids = capture::game_process_ids(settings.capture.game_process);
             }
             std::string tip = "Daeva Stats";
@@ -700,7 +820,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
         const bool drawing = window.visible() || (have_auras && aura_window.visible()) ||
                              (have_ping && ping_window.visible()) || (have_power && power_window.visible()) ||
-                             (have_pvp && pvp_window.visible()) || (have_app && app_window.visible());
+                             (have_pvp && pvp_window.visible()) ||
+                             (have_pets && pets_window.visible()) ||
+                             (have_shop && shop_window.visible()) || (have_app && app_window.visible());
         const auto budget = drawing ? kVisibleFrame : kHiddenFrame;
         const auto spent = Clock::now() - frame_start;
         if (spent < budget) std::this_thread::sleep_for(budget - spent);
@@ -712,6 +834,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     link_fights();
     if (daeva) daeva->stop();
     app_window.destroy();
+    shop_text.stop();
+    shop_window.destroy();
+    pets_window.destroy();
     pvp_window.destroy();
     power_window.destroy();
     ping_window.destroy();

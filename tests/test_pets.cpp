@@ -1,0 +1,181 @@
+#include "test_framework.hpp"
+
+#include "app/pets_view.hpp"
+#include "app/shop_reader.hpp"
+#include "game/pet_names.hpp"
+#include "pets/pet_plugin.hpp"
+#include "pets/pet_store.hpp"
+
+#include <initializer_list>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace aion2;
+using namespace aion2::pets;
+
+namespace {
+
+constexpr Micros kStart = 1'792'152'000'000'000ULL;
+constexpr uint32_t kStatue = 1167;
+constexpr uint32_t kCrasaur = 1022;
+
+[[nodiscard]] Micros at(double seconds) { return kStart + from_seconds(seconds); }
+
+proto::ParsedEvent own(const char* name, double seconds) {
+    proto::Identity i;
+    i.id = 7;
+    i.name = name;
+    i.own = true;
+    proto::ParsedEvent e;
+    e.ts = at(seconds);
+    e.event = i;
+    return e;
+}
+
+proto::ParsedEvent list(uint32_t level, uint32_t points, double seconds) {
+    proto::PetList l;
+    l.pets.push_back({kStatue, level, points});
+    proto::ParsedEvent e;
+    e.ts = at(seconds);
+    e.event = l;
+    return e;
+}
+
+proto::ParsedEvent souls(uint32_t pet_id, uint32_t amount, double seconds) {
+    proto::ParsedEvent e;
+    e.ts = at(seconds);
+    e.event = proto::PetSouls{pet_id, amount};
+    return e;
+}
+
+/// A line of text as the recognition gives it: words of 10 pixels a letter.
+app::TextLine line(std::initializer_list<const char*> words, float x, float y) {
+    app::TextLine out;
+    for (const char* word : words) {
+        const float w = 10.0f * static_cast<float>(std::string(word).size());
+        out.push_back({word, {x, y, w, 20.0f}});
+        x += w + 8.0f;
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_CASE(Pets, SoulsLevelAPetUpAsTheGameDoes) {
+    PetProgress p;
+    TEST_ASSERT_EQ(p.to_max(), 105u);
+    p.add(4);
+    TEST_ASSERT_EQ(p.level, 0u);
+    p.add(1);
+    TEST_ASSERT_EQ(p.level, 1u);
+    TEST_ASSERT_EQ(p.souls, 0u);
+    // Over two levels at once, what is left carried on.
+    p = {};
+    p.add(40);
+    TEST_ASSERT_EQ(p.level, 2u);
+    TEST_ASSERT_EQ(p.souls, 10u);
+    TEST_ASSERT_EQ(p.to_max(), 65u);
+    p.add(500);
+    TEST_ASSERT(p.maxed());
+    TEST_ASSERT_EQ(p.souls, 0u);
+    TEST_ASSERT_EQ(p.to_max(), 0u);
+}
+
+TEST_CASE(Pets, EachCharacterKeepsTheirOwn) {
+    PetPlugin plugin;
+    plugin.on_event(own("Ariel", 0.0));
+    TEST_ASSERT_FALSE(plugin.snapshot().known);
+    plugin.on_event(list(2, 67, 1.0));
+    plugin.on_event(souls(kStatue, 3, 5.0));
+    PetSnapshot s = plugin.snapshot();
+    TEST_ASSERT(s.known);
+    TEST_ASSERT_EQ(progress_of(s.book, kStatue).souls, 70u);
+    TEST_ASSERT_EQ(s.souls_gained, uint64_t{3});
+    TEST_ASSERT_FALSE(s.gains[0].level_up);
+    plugin.on_event(souls(kStatue, 5, 6.0));
+    TEST_ASSERT(plugin.snapshot().gains[0].level_up);
+    TEST_ASSERT(progress_of(plugin.snapshot().book, kStatue).maxed());
+
+    // Another character, their list ahead of their record.
+    plugin.on_event(list(0, 2, 100.0));
+    plugin.on_event(own("Zikel", 101.0));
+    s = plugin.snapshot();
+    TEST_ASSERT_EQ(s.character, std::string("Zikel"));
+    TEST_ASSERT_EQ(progress_of(s.book, kStatue).souls, 2u);
+    TEST_ASSERT(s.gains.empty());
+    TEST_ASSERT_EQ(plugin.library().size(), size_t{2});
+    TEST_ASSERT(progress_of(plugin.library().at("Ariel"), kStatue).maxed());
+}
+
+TEST_CASE(Pets, TheSavedLibraryComesBack) {
+    PetLibrary library;
+    library["Ariel"][kStatue] = {2, 67};
+    library["Ariel"][kCrasaur] = {3, 0};
+    TEST_ASSERT(library_from(to_json(library)) == library);
+
+    PetPlugin plugin;
+    plugin.load(library);
+    plugin.on_event(own("Ariel", 0.0));
+    const PetSnapshot s = plugin.snapshot();
+    TEST_ASSERT(s.known);
+    TEST_ASSERT_FALSE(s.current);
+    TEST_ASSERT_EQ(progress_of(s.book, kStatue).souls, 67u);
+}
+
+TEST_CASE(Pets, NamesAreComparedWithoutAccentsOrCase) {
+    TEST_ASSERT_EQ(game::fold_name("  Manduri luchador \xC3\xA9lite "), std::string("manduri luchador elite"));
+    TEST_ASSERT_EQ(game::pet_label(kCrasaur), std::string("Crasaur"));
+    TEST_ASSERT_EQ(game::pet_label(9999), std::string("Pet #9999"));
+}
+
+TEST_CASE(Pets, TheOverlayShowsEachPetOnceLatestFirst) {
+    PetSnapshot s;
+    s.known = true;
+    s.book[kStatue] = {2, 70};
+    s.book[kCrasaur] = {1, 3};
+    s.gains = {{at(3), kStatue, 2, {2, 70}, false}, {at(2), kCrasaur, 1, {1, 3}, false}, {at(1), kStatue, 1, {2, 68}, false}};
+    app::PetSettings settings;
+    const app::PetLayout layout = app::pet_layout(s, settings);
+    TEST_ASSERT_EQ(layout.rows.size(), size_t{2});
+    TEST_ASSERT_EQ(layout.rows[0].pet_id, kStatue);
+    TEST_ASSERT_EQ(layout.rows[0].progress.souls, 70u);
+    TEST_ASSERT_EQ(layout.rows[1].pet_id, kCrasaur);
+}
+
+TEST_CASE(Pets, TheShopCountSaysWhatIsHeldAndWhatIsLeft) {
+    TEST_ASSERT_EQ(app::shop_count_text({2, 67}), std::string("Lv 2  67/75  8 to MAX"));
+    TEST_ASSERT_EQ(app::shop_count_text({0, 0}), std::string("Lv 0  0/5  105 to MAX"));
+    TEST_ASSERT_EQ(app::shop_count_text({3, 0}), std::string("MAX"));
+}
+
+TEST_CASE(ShopReader, FindsTheRowsInBothLanguages) {
+    const std::vector<app::TextLine> english{line({"Flame", "Stone", "Guardian", "Statue", "Soul"}, 90, 20),
+                                             line({"12,500"}, 620, 20), line({"Crasaur", "Soul"}, 90, 60)};
+    auto rows = app::find_shop_rows(english);
+    TEST_ASSERT_EQ(rows.size(), size_t{2});
+    TEST_ASSERT_EQ(rows[0].pet_id, kStatue);
+    TEST_ASSERT_NEAR(rows[0].rect.x, 90.0f, 0.1f);
+    TEST_ASSERT_EQ(rows[1].pet_id, kCrasaur);
+
+    const std::vector<app::TextLine> spanish{
+        line({"Alma", "de", "Estatua", "guardiana", "de", "piedra", "de", "llamas"}, 90, 20)};
+    rows = app::find_shop_rows(spanish);
+    TEST_ASSERT_EQ(rows.size(), size_t{1});
+    TEST_ASSERT_EQ(rows[0].pet_id, kStatue);
+}
+
+TEST_CASE(ShopReader, LetsOneWrongLetterThroughInALongName) {
+    const std::vector<app::TextLine> lines{line({"F1ame", "Stone", "Guardian", "Statue", "Soul"}, 90, 20)};
+    const auto rows = app::find_shop_rows(lines);
+    TEST_ASSERT_EQ(rows.size(), size_t{1});
+    TEST_ASSERT_EQ(rows[0].pet_id, kStatue);
+}
+
+TEST_CASE(ShopReader, LeavesMonstersAndLootAlone) {
+    // A monster's name over its head, and the chat telling of a soul.
+    TEST_ASSERT(app::find_shop_rows(std::vector<app::TextLine>{line({"Crasaur"}, 400, 300)}).empty());
+    TEST_ASSERT(
+        app::find_shop_rows(std::vector<app::TextLine>{line({"Obtained", "Crasaur", "Soul"}, 20, 900)}).empty());
+    TEST_ASSERT(app::find_shop_rows(std::vector<app::TextLine>{line({"Soul", "Shop"}, 20, 900)}).empty());
+}

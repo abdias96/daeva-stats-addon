@@ -30,7 +30,7 @@ enum class Hotkey : int {
 };
 
 /// Where an overlay window starts, and how: from OverlaySettings, AuraSettings,
-/// PingSettings, PowerSettings or PvpSettings.
+/// PingSettings, PowerSettings, PvpSettings or PetSettings.
 struct OverlayPlacement {
     bool locked{false};
     bool visible{true};
@@ -58,6 +58,7 @@ struct OverlayPlacement {
 [[nodiscard]] OverlayPlacement placement_of(const PowerSettings& s, bool plugin_enabled);
 /// Under the ping overlay's default spot. The PvP plugin's switch is its only one.
 [[nodiscard]] OverlayPlacement placement_of(const PvpSettings& s, bool plugin_enabled);
+[[nodiscard]] OverlayPlacement placement_of(const PetSettings& s, bool plugin_enabled);
 
 /**
  * @brief A transparent, always-on-top, non-activating window for the meter.
@@ -97,6 +98,10 @@ public:
     void keep_on_top();
     /// Back to its default spot near the main monitor's top-left corner.
     void reset_position();
+    /// Places the window over `area`, in screen pixels.
+    void cover(const RECT& area);
+    /// Leaves the window out of screenshots and recordings, the meter's own included.
+    void exclude_from_capture();
     /// The window in screen pixels.
     [[nodiscard]] RECT screen_rect() const;
     /// The monitor's DPI over 96.

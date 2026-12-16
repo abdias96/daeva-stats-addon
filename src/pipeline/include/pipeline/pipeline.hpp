@@ -7,6 +7,7 @@
 #include "meter/encounter_engine.hpp"
 #include "meter/meter_settings.hpp"
 #include "meter/types.hpp"
+#include "pets/pet_plugin.hpp"
 #include "ping/ping_plugin.hpp"
 #include "pipeline/stream_demux.hpp"
 #include "pvp/pvp_plugin.hpp"
@@ -76,6 +77,8 @@ struct LiveSnapshot {
     /// The PvP plugin's: the session's kills, deaths and assists, their points and
     /// its feed. Empty while the plugin is off.
     aion2::pvp::PvpSnapshot pvp;
+    /// The Pets plugin's: each pet's level and souls. Empty while the plugin is off.
+    aion2::pets::PetSnapshot pets;
 };
 
 /**
@@ -86,7 +89,7 @@ struct LiveSnapshot {
  * One instance runs on one thread: the live engine thread, or the replay tool.
  * Both drive it the same way, on the capture clock, so a replay of a recording
  * reproduces the live meter's fights exactly. A plugin switched off gets no events
- * and no ticks.
+ * and no ticks, the Pets plugin apart (m_pets).
  */
 class Pipeline final : private proto::FrameSink {
 public:
@@ -129,6 +132,10 @@ public:
     /// Starts the PvP plugin's session over at `now`: its tally and its feed.
     void reset_pvp(Micros now) { m_pvp.reset(now); }
 
+    /// Every character's pets saved in earlier sessions, before the first packet.
+    void load_pets(aion2::pets::PetLibrary library) { m_pets.load(std::move(library)); }
+    [[nodiscard]] const aion2::pets::PetPlugin& pet_plugin() const noexcept { return m_pets; }
+
     [[nodiscard]] const StreamDemux& demux() const noexcept { return m_demux; }
     [[nodiscard]] const proto::PacketParser& parser() const noexcept { return m_parser; }
     [[nodiscard]] const meter::EncounterEngine& engine() const noexcept { return m_engine; }
@@ -160,6 +167,9 @@ private:
     aion2::ping::PingPlugin m_ping;
     aion2::combat_power::PowerPlugin m_power;
     aion2::pvp::PvpPlugin m_pvp;
+    /// Fed whether its switch is on or not: the game sends the list once, as a
+    /// character enters the world, and souls missed meanwhile would be gone for good.
+    aion2::pets::PetPlugin m_pets;
     aion2::plugins::PluginSwitches m_plugins;
     std::vector<proto::ParsedEvent> m_events;
     uint64_t m_dropped{0};

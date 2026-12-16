@@ -1,0 +1,214 @@
+# AION 2 pet names by pet id, the u32 the pet list (00 90) and souls (0d 90) carry.
+# id, English, Spanish.
+#
+# Source, retrieved 2026-12-16: data/names.json of AION2-pet-tracker
+# (github.com/elkaida/AION2-pet-tracker), MIT, Copyright (c) 2026 AION2-pet-tracker
+# contributors, who took them from metabot.gg. The names themselves are NCSOFT's.
+# Regenerate the table with tools/gen_pet_table.py.
+1001	Black Dragon	Dragón negro
+1002	Krall Laborer	Krall obrero
+1003	Forest Specter	Ánima del bosque
+1004	Fossa	Fossa
+1005	Klaw	Klaw
+1006	Sparkie	Sparkie
+1007	Potcrab	Cantiesto
+1008	Baby Odyle Spider	Cría de araña de Od
+1009	Kernon	Kernon
+1010	Manduri Fighter	Manduri luchador
+1011	Skyray	Skyray
+1012	Fungie	Fungie
+1013	Swarm	Swarm
+1014	Drakan Guard Dog	Perro guardián Drakan
+1015	Kailin	Kailin
+1016	Slink	Slink
+1017	Krall Warshaman	Krall chamán
+1018	Varg Berserker	Varg berserker
+1021	Aberrant Odyle Spider	Araña de Od variante
+1022	Crasaur	Crasaur
+1025	Mutated Aberrant Odyle Spider	Araña de Od variante mutada
+1026	Krall Warrior	Krall guerrero
+1027	Withered Agrint	Agrint marchito
+1028	Krao Mutant	Mutación de Krao
+1029	Klaw Scout	Klaw explorador
+1030	Nagarant Guardian Warrior	Guardián guerrero Nagarant
+1031	Konutin Worker	Konutin trabajador
+1032	Elite Keneire	Keneire élite
+1033	Elite Manduri Fighter	Manduri luchador élite
+1034	Giant Sparkie	Sparkie gigante
+1035	Skama	Skama
+1036	Lupyllini	Lupyllini
+1037	Male Crestlich	Crestlich macho
+1038	Airon	Airon
+1039	Crestlich	Crestlich
+1040	Aullaeu Shaman	Aullaeu brujo
+1041	Cave Bat	Murciélago de cueva
+1042	Ursus	Ursus
+1043	Elite Ursus	Ursus élite
+1044	Aultross's Doppelganger	Clon de Aultross
+1045	Sylphen	Sylphen
+1046	Armadon	Armadon
+1047	Aberrant Armadon	Armadon mutante
+1048	Forest Spirit	Espíritu del bosque
+1049	Mutated Forest Spirit	Espíritu del bosque mutado
+1050	Gravi	Gravi
+1051	Magic Gravi	Gravi mágico
+1052	Large Leaf Gravi	Gravi de grandes hojas
+1053	Aberrant Potcrab	Cantiesto mutante
+1054	Mumu Warrior	Mumu guerrero
+1055	Grave Rat	Rata de tumba
+1056	Drakan Probe	Drakan detector
+1057	Coradon	Coradon
+1058	Black Smoke Murute	Humo negro Murute
+1059	Giant Bee	Rey abeja
+1060	Starturtle	Starturtle
+1061	Slime	Slime
+1062	Contaminated Slime	Slime contaminado
+1063	Vigilant Oculazen	Oculazen de vigía
+1064	Oculazen	Oculazen
+1065	Biruta	Biruta
+1066	Papis	Paphis
+1067	Scorpion	Escorpión
+1068	Krao Test Subject	Sujeto de prueba de Krao
+1069	Stone Spirit	Espíritu de piedra
+1071	Cadaver Insectoid	Insectoide cadáver
+1072	Tog	Tog
+1073	Nepenthes	Nepenthes
+1074	Kuru Worker	Kuru trabajador
+1075	Kuru Tinkerer	Kuru peón
+1077	Harcon	Harcon
+1078	Urugugu Brawler	Urugugu contendiente
+1079	Ultimate Wind Spirit	Espíritu de viento supremo
+1080	Sentinel K'nash	Celador K'nash
+1081	Dionae	Dionae
+1082	Ultimate Fire Spirit	Espíritu de fuego supremo
+1083	Spider	Araña
+1084	Kalgolem	Kalgolem
+1086	Fungen	Fungen
+1087	Pino	Pinno
+1088	Pino Worker	Pinno trabajador
+1089	Aberrant Skama	Skama mutante
+1090	Ultimate Water Spirit	Espíritu de agua supremo
+1091	Red Spark Ignus	Fulgor rojo Ignus
+1092	Lesser Wind Spirit	Espíritu de viento inferior
+1093	Phantasmal Lakshmi	Lakshmi de ensueño
+1094	Intermediate Wind Spirit	Espíritu de viento intermedio
+1095	Superior Wind Spirit	Espíritu de viento superior
+1096	Superior Fire Spirit	Espíritu de fuego superior
+1097	Karnif	Karnif
+1098	Modified Karnif	Karnif modificado
+1099	Elite Karnif	Karnif élite
+1100	Ultimate Earth Spirit	Espíritu de tierra supremo
+1101	Forest Guardian	Protector del bosque
+1102	Dried Up Forest Guardian	Protector del bosque seco
+1103	Pretor Veil Administrator	Administrador del velo de Pretor
+1104	Manduri Trebuchet Worker	Lanzapiedras Manduri
+1105	Biruta Herbalist	Biruta herbolario
+1106	Tayga	Tayga
+1107	Krao Seal Guardian	Protector del sello Krao
+1108	Enhanced Krall Combatant	Krall combatiente mejorado
+1109	Enhanced Krall Sentry	Krall vigilante mejorado
+1110	Blue Kalgolem	Kalgolem azul
+1111	Swift Lugi	Lugi veloz
+1112	Wandering Merchant Lugi	Lugi del Comerciante ambulante
+1114	Ashen Spider	Araña ceniza
+1115	Kuru Overseer	Kuru supervisor
+1116	Withered Branch Spider	Araña de rama seca
+1117	Unstable Spider	Araña inestable
+1118	Aberrant Bee	Abeja mutante
+1119	Aberrant Coradon	Coradon mutante
+1120	Young Kailin	Kailin joven
+1121	Young Slink	Slink joven
+1122	Young Tog	Tog joven
+1123	Young Ursus	Ursus joven
+1124	Zaif	Zaif
+1125	Aberrant Zaif	Zaif mutante
+1126	Aberrant Tog	Tog mutante
+1127	Odyle Stone Spirit	Espíritu de piedra de Od
+1128	Drana Slime	Slime de Drana
+1129	Drana Swarm	Swarm de Drana
+1130	Mutated Cadaver Insectoid	Insectoide cadáver mutado
+1131	Drana Spore	Espora Drana
+1132	Ashen Lupyllini	Lupyllini cenizo
+1133	Forest Dionae	Dionae del bosque
+1134	Eternal Coradon	Coradon de eternidad
+1135	Ashen Dionae	Dionae ceniza
+1136	Rafflesia	Rafflesia
+1137	Mumu Worker	Mumu trabajador
+1138	Mumu Overseer	Mumu supervisor
+1139	Swamp Monster	Monstruo de la ciénega
+1140	Forest Monster	Monstruo del bosque
+1141	Marsh Targon	Targon de la ciénaga
+1142	Distorted Mutant	Mutación distorsionada
+1143	Mutated Ursus	Ursus mutado
+1144	Mutated Forest Guardian	Protector del bosque mutado
+1145	Mutated Insectoid Valka	Valka mutante
+1146	Gatekeeper Pinopi	Portero Pinopi
+1147	Dratona	Dratona
+1148	Drakana Kalgolem	Kalgolem Drakana
+1153	Drana Mutant Brute	Mutación de Drana brutal
+1154	Faded Mutant Brute	Mutación desgastada brutal
+1155	Superior Water Spirit	Espíritu de agua superior
+1156	Elite Klaw	Klaw élite
+1157	Cadaver Cleaner	Limpiador de cadáveres
+1158	Venomous Insect Sram	Insectoide de veneno mortal Sram
+1159	Parasite Swarm	Swarm parásito
+1160	Drana Contaminant	Contaminante de Drana
+1161	Faded Floater	Flotante desgastado
+1162	Kerubar	Kerubar
+1163	Basilisk	Basilisk
+1164	Lesser Earth Spirit	Espíritu de tierra inferior
+1165	Intermediate Earth Spirit	Espíritu de tierra intermedio
+1166	Superior Earth Spirit	Espíritu de tierra superior
+1167	Flame Stone Guardian Statue	Estatua guardiana de piedra de llamas
+1168	Lesser Water Spirit	Espíritu de agua inferior
+1169	Intermediate Water Spirit	Espíritu de agua intermedio
+1170	Kerubian	Kerubian
+1171	Kerubiel	Kerubiel
+1172	Duduka Worker	Duduka trabajador
+1173	Duduka Trebuchet Worker	Duduka lanzapiedras
+1174	Drana Predator	Depredador de Drana
+1175	Faded Predator	Depredador desgastado
+1176	Mudthorn	Mudthorn
+1177	Ancient Spirit	Espíritu ancestral
+1178	Spirit King's Bodyguard Warrior	Guerrero escolta del Rey Espíritu
+1179	Drana Mutant	Mutación de Drana
+1180	Faded Mutant	Mutación desgastada
+1181	Brax	Brax
+1182	Elite Soulless Corpse Gnat	Mosquito de cadáver sin alma élite
+1183	Soulless Corpse Gnat	Mosquito de cadáver sin alma
+1184	Drakan Watcher	Drakan velador
+1185	Dratona Tinkerer	Dratona peón
+1186	Poison Blood	Sangre venenosa
+1187	Intermediate Fire Spirit	Espíritu de fuego intermedio
+1188	Vivel	Vivel
+1189	Tamed Zaif	Zaif domesticado
+1190	Elite Poisonous Spore Fungen	Fungen de esporas venenosas élite
+1191	Furious Feruk	Feruk frenético
+1192	Silver Blade Rotan	Rotan de la cuchilla de plata
+1193	Addicted Shulak Cart Worker	Shulak carretero envenenado
+1194	Guardite	Guardite
+1195	Dracuni Herbalist	Dracuni herbolario
+1196	Elite Dratona	Dratona de élite
+1197	Watcher Guardite	Guardite de vigilancia
+1198	Ashen Basilisk	Basilisk cenizo
+1199	Flame Barghest	Balgest de llamas
+1200	Naga Elite Priest	Naga sacerdotisa élite
+1201	Modified Lupyllini	Lupyllini modificado
+1202	Decomposed Lupyllini	Lupyllini podrido
+1203	Tamed Karnif	Karnif domesticado
+1204	Pagati	Pagati
+1206	Elite Guardite	Guardite élite
+1207	Agrint	Agrint
+1208	Ashen Agrint	Agrint cenizo
+1209	Thin Agrint	Agrint famélico
+1210	Dry Leaf Agrint	Agrint de hojas secas
+1213	Lesser Fire Spirit	Espíritu de fuego inferior
+1214	Black Spirit	Espíritu de tinieblas
+1215	Predator Saraswati	Saraswati depredador
+1216	Dark Spirit	Espíritu de oscuridad
+1217	Congealed Drana	Drana coagulado
+1218	Faded Drana	Drana desgastado
+1219	Zelophi	Zelophi
+1240	White Bunny	Conejo blanco
+1278	Chonky Hamster	Hámster rechoncho
+1299	Two	2

@@ -21,6 +21,8 @@
 #include "app/aura_view.hpp"
 #include "app/ping_view.hpp"
 #include "app/power_view.hpp"
+#include "app/pets_view.hpp"
+#include "game/pet_names.hpp"
 #include "app/pvp_view.hpp"
 #include "app/game_icons.hpp"
 #include "app/overlay_chrome.hpp"
@@ -347,6 +349,41 @@ bool render_pvp(Scene& scene, const app::PvpSettings& settings, const std::files
     input.settings = &settings;
     input.scale = kScale;
     return render_drawn(scene, out_dir, [&] { (void)app::draw_pvp(input); });
+}
+
+/// The pets overlay.
+bool render_pets(Scene& scene, const app::PetSettings& settings, const std::filesystem::path& out_dir) {
+    app::PetFrameInput input;
+    input.snapshot = &scene.snapshot;
+    input.settings = &settings;
+    input.scale = kScale;
+    return render_drawn(scene, out_dir, [&] { (void)app::draw_pets(input); });
+}
+
+/// A collection part way through, and the souls that came in last.
+pets::PetSnapshot pets_demo(Micros now) {
+    pets::PetSnapshot p;
+    p.character = "Ariel";
+    p.known = true;
+    p.current = true;
+    uint32_t n = 0;
+    for (const game::PetName& pet : game::all_pets()) {
+        ++n;
+        if (n % 5 == 0) continue;
+        pets::PetProgress progress;
+        progress.add(n % 3 == 0 ? pets::kSoulsToMax : (n * 37) % 100);
+        p.book[pet.id] = progress;
+    }
+    p.book[1167] = {2, 67};
+    p.book[1022] = {1, 18};
+    p.book[1085] = {0, 3};
+    p.book[1176] = {2, 12};
+    p.gains = {{now - from_seconds(4.0), 1167, 3, p.book[1167], false},
+               {now - from_seconds(30.0), 1022, 1, p.book[1022], false},
+               {now - from_seconds(70.0), 1176, 5, p.book[1176], true},
+               {now - from_seconds(95.0), 1085, 1, p.book[1085], false}};
+    p.souls_gained = 10;
+    return p;
 }
 
 /// Forty minutes in Chaotic Lower Reshanta, up to `now`: three kills, a death and two
@@ -765,6 +802,28 @@ int main(int argc, char** argv) {
         ok = render_pvp(scene, unlocked, out_dir) && ok;
     }
     ok = build_overlay_fonts(font, bold, kBaseFontSize) && ok;
+    // The pets overlay, and the counts as the soul shop's rows get them.
+    app::PetSettings pet_settings;
+    pet_settings.locked = true;
+    pipeline::LiveSnapshot pets_snapshot = live.snapshot;
+    pets_snapshot.pets = pets_demo(pets_snapshot.now);
+    Scene pets_scene{"overlay-pets.png", static_cast<float>(pet_settings.width),
+                     static_cast<float>(pet_settings.height), pets_snapshot};
+    ok = render_pets(pets_scene, pet_settings, out_dir) && ok;
+    Scene shop_scene{"overlay-soul-shop.png", 420.0f, 150.0f, pets_snapshot};
+    ok = render_drawn(shop_scene, out_dir, [&] {
+        const std::pair<uint32_t, const char*> sold[] = {
+            {1167, "Flame Stone Guardian Statue Soul"}, {1022, "Crasaur Soul"}, {1176, "Mudthorn Soul"}, {1011, "Skyray Soul"}};
+        std::vector<app::ShopMatch> rows;
+        float y = 12.0f * kScale;
+        for (const auto& [id, name] : sold) {
+            const ImVec2 size = ImGui::CalcTextSize(name);
+            ImGui::GetBackgroundDrawList()->AddText(ImVec2(12.0f * kScale, y), IM_COL32_WHITE, name);
+            rows.push_back({id, {12.0f * kScale, y, size.x, size.y}});
+            y += 34.0f * kScale;
+        }
+        app::draw_shop_counts(rows, pets_snapshot.pets.book, 0.0f, 0.0f);
+    }) && ok;
     ImGuiContext* overlay_ctx = ImGui::GetCurrentContext();
 
     setup_app_imgui(font, bold);
@@ -859,6 +918,14 @@ int main(int argc, char** argv) {
     app::AppSettings pvp_app_settings = app_settings;
     pvp_app_settings.plugins.pvp = true;
     ok = render_app(pvp_page, pvp_app_settings, out_dir) && ok;
+    // The Pets plugin's page, the collection listed.
+    pipeline::LiveSnapshot pets_page_snapshot = done.snapshot;
+    pets_page_snapshot.pets = pets_demo(pets_page_snapshot.now);
+    AppScene pets_page{"app-pets.png", pets_page_snapshot, damage.history, {}};
+    pets_page.view.page = app::AppPage::Pets;
+    app::AppSettings pets_app_settings = app_settings;
+    pets_app_settings.plugins.pets = true;
+    ok = render_app(pets_page, pets_app_settings, out_dir) && ok;
     if (all) {
         AppScene healing = damage;
         healing.file = "app-healing.png";

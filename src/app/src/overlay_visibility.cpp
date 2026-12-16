@@ -59,4 +59,13 @@ bool pvp_shown(const AppSettings& settings, const OverlayConditions& now) noexce
     return true;
 }
 
+bool pets_shown(const AppSettings& settings, const OverlayConditions& now) noexcept {
+    const PetSettings& p = settings.pets;
+    if (!settings.plugins.pets) return false;
+    if (!p.locked) return true;
+    if (p.hide_when_game_unfocused && !now.game_in_front) return false;
+    if (p.hide_when_empty && now.pets_empty) return false;
+    return true;
+}
+
 } // namespace aion2::app

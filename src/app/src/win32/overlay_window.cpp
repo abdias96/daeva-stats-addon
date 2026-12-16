@@ -34,6 +34,8 @@ constexpr int kPowerDefaultX = 720;
 /// overlay's.
 constexpr int kPvpDefaultX = 490;
 constexpr int kPvpDefaultY = 370;
+constexpr int kPetsDefaultX = 490;
+constexpr int kPetsDefaultY = 650;
 
 /// A font file of Windows' own, or nothing where it is missing.
 std::string windows_font(const char* file) {
@@ -136,6 +138,20 @@ OverlayPlacement placement_of(const PvpSettings& s, bool plugin_enabled) {
     p.height = s.height;
     p.default_x = kPvpDefaultX;
     p.default_y = kPvpDefaultY;
+    return p;
+}
+
+OverlayPlacement placement_of(const PetSettings& s, bool plugin_enabled) {
+    OverlayPlacement p;
+    p.locked = s.locked;
+    p.visible = plugin_enabled;
+    p.scale = s.scale;
+    p.x = s.x;
+    p.y = s.y;
+    p.width = s.width;
+    p.height = s.height;
+    p.default_x = kPetsDefaultX;
+    p.default_y = kPetsDefaultY;
     return p;
 }
 
@@ -352,6 +368,20 @@ RECT OverlayWindow::screen_rect() const {
     RECT r{};
     if (m_hwnd != nullptr) GetWindowRect(m_hwnd, &r);
     return r;
+}
+
+void OverlayWindow::cover(const RECT& area) {
+    if (m_hwnd == nullptr) return;
+    if (const RECT now = screen_rect(); EqualRect(&now, &area)) return;
+    SetWindowPos(m_hwnd, nullptr, area.left, area.top, area.right - area.left, area.bottom - area.top,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void OverlayWindow::exclude_from_capture() {
+#ifndef WDA_EXCLUDEFROMCAPTURE
+    constexpr DWORD WDA_EXCLUDEFROMCAPTURE = 0x00000011;
+#endif
+    if (m_hwnd != nullptr) SetWindowDisplayAffinity(m_hwnd, WDA_EXCLUDEFROMCAPTURE);
 }
 
 float OverlayWindow::dpi_scale() const {

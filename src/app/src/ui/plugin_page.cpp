@@ -41,6 +41,7 @@ const char* plugin_icon(plugins::PluginId id) noexcept {
         case plugins::PluginId::Ping: return ICON_ACTIVITY;
         case plugins::PluginId::CombatPower: return ICON_CROSSHAIR;
         case plugins::PluginId::Pvp: return ICON_SKULL;
+        case plugins::PluginId::Pets: return ICON_PAW;
     }
     return ICON_PLUG;
 }
@@ -52,6 +53,7 @@ AppPage plugin_page(plugins::PluginId id) noexcept {
         case plugins::PluginId::Ping: return AppPage::Ping;
         case plugins::PluginId::CombatPower: return AppPage::Power;
         case plugins::PluginId::Pvp: return AppPage::Pvp;
+        case plugins::PluginId::Pets: return AppPage::Pets;
     }
     return AppPage::Dashboard;
 }

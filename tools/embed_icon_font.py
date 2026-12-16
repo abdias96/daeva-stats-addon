@@ -79,6 +79,7 @@ ICONS = [
     ("TRASH",       "trash-2"),
     ("DOWNLOAD",    "download"),
     ("SEARCH",      "search"),
+    ("PAW",         "paw-print"),
     ("SPARKLE",     "sparkles"),
 ]
 

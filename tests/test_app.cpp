@@ -846,6 +846,50 @@ TEST_CASE(AppSettings, PvpSettingsRoundTripAndAreSanitized) {
     TEST_ASSERT_EQ(settings_from_json(bad).pvp.feed_rows, kMinPvpFeed);
 }
 
+TEST_CASE(AppSettings, PetSettingsRoundTripAndAreSanitized) {
+    AppSettings s;
+    s.plugins.pets = true;
+    s.pets.locked = true;
+    s.pets.y = 420;
+    s.pets.rows = 7;
+    TEST_ASSERT(s.pets.hide_maxed);
+    s.pets.hide_maxed = false;
+    s.pets.spanish_names = true;
+    TEST_ASSERT(s.pets.shop_counts);
+    s.pets.shop_counts = false;
+    const config::JsonValue json = settings_to_json(s);
+    const AppSettings back = settings_from_json(json);
+    TEST_ASSERT(back.plugins.pets);
+    TEST_ASSERT(back.pets.locked);
+    TEST_ASSERT_EQ(back.pets.y, 420);
+    TEST_ASSERT_EQ(back.pets.rows, 7);
+    TEST_ASSERT_FALSE(back.pets.hide_maxed);
+    TEST_ASSERT(back.pets.spanish_names);
+    TEST_ASSERT_FALSE(back.pets.shop_counts);
+
+    config::JsonValue bad = json;
+    bad["pets"]["rows"] = 50.0;
+    bad["pets"]["opacity"] = 0.01;
+    TEST_ASSERT_EQ(settings_from_json(bad).pets.rows, kMaxPetRows);
+    TEST_ASSERT_NEAR(settings_from_json(bad).pets.opacity, kMinOverlayOpacity, 1e-6f);
+    bad["pets"]["rows"] = 0.0;
+    TEST_ASSERT_EQ(settings_from_json(bad).pets.rows, kMinPetRows);
+}
+
+TEST_CASE(OverlayVisibility, PetsFollowTheirPluginAndTheirOwnConditions) {
+    AppSettings s;
+    OverlayConditions now;
+    s.plugins.pets = false;
+    TEST_ASSERT_FALSE(pets_shown(s, now));
+    s.plugins.pets = true;
+    s.pets.locked = true;
+    TEST_ASSERT(pets_shown(s, now));
+    now.pets_empty = true;
+    TEST_ASSERT_FALSE(pets_shown(s, now));
+    s.pets.locked = false;
+    TEST_ASSERT(pets_shown(s, now));
+}
+
 TEST_CASE(OverlayVisibility, PvpFollowsItsPluginAndItsOwnConditions) {
     AppSettings s;
     OverlayConditions now;
@@ -887,7 +931,7 @@ TEST_CASE(OverlayVisibility, PvpFollowsItsPluginAndItsOwnConditions) {
 }
 
 TEST_CASE(Plugins, EverySwitchIsReachedByItsId) {
-    aion2::plugins::PluginSwitches on{false, false, false, false, false};
+    aion2::plugins::PluginSwitches on{false, false, false, false, false, false};
     for (const auto& d : aion2::plugins::ALL) {
         TEST_ASSERT_FALSE(on.enabled(d.id));
         on.set(d.id, true);
@@ -895,7 +939,7 @@ TEST_CASE(Plugins, EverySwitchIsReachedByItsId) {
         TEST_ASSERT(aion2::plugins::find(d.id).id == d.id);
     }
     TEST_ASSERT(on == aion2::plugins::ALL_ON);
-    TEST_ASSERT_EQ(aion2::plugins::ALL.size(), size_t{5});
+    TEST_ASSERT_EQ(aion2::plugins::ALL.size(), size_t{6});
 }
 
 TEST_CASE(AppSettings, MissingFileGivesDefaults) {

@@ -19,6 +19,7 @@ The meter listens to incoming game network traffic on your PC (who hit what, wit
 | [📶 **Ping**](plugins/ping/README.md) | Displays real-time server latency, jitter (RFC 3550), and a rolling 2-minute latency graph. Measured passively off server responses—the meter sends no network pings of its own. | Disabled |
 | [🎯 **Combat Power**](plugins/combat_power/README.md) | Shows the combat power of the player you are fighting, and of the strongest players in view: all of an arena's opponents or a dungeon's party, with their Abyss rank and gear score where the overlay has room. Players leave the list as they leave your view or die. Can list the nearest players instead, with their distance. Enemies are listed first, in red: the other faction (in the open world, only those with War Mode on), the other side in the Abyss (an Elyos-against-Elyos match included), and anyone who fights you. A transformed player (a high Abyss rank's Guardian Lord) is marked with a violet ✦ and the transformation's tier, and the overlay warns while a transformed enemy is near. Read from what the game already sends as players come into view—nothing is looked up online. | Disabled |
 | [💀 **PvP**](plugins/pvp/README.md) | Counts your kills, deaths and assists against other players this session, from the game's own notice of each death, with the ranking points and Abyss Points each one earned or cost and the damage you traded. Each opponent shows with their class, Abyss rank, gear score and combat power, and a violet ✦ if they were transformed. Nothing is looked up online or saved. | Disabled |
+| [🐾 **Pets**](plugins/pets/README.md) | Every pet's level and souls, and what each still needs for MAX, with that count beside each row of the soul shop, read off the screen. | **Enabled** |
 
 ![The overlay through a whole boss fight, at twice the speed: three players trading places by DPS as the boss's HP bar falls, one dying and getting back up, until the kill](docs/images/overlay-fight.gif)
 
@@ -52,6 +53,12 @@ The Combat Meter's overlay is the one above, playing a 48-second fight at twice 
   <tr>
     <td colspan="3" align="center"><a href="docs/images/overlay-pvp.png"><img src="docs/images/overlay-pvp.png" width="306" alt="The PvP overlay: 3 kills, 1 death and 2 assists, the ranking points and Abyss Points they earned, the damage dealt and taken over a split bar, and the four latest records with each opponent's class emblem, name, Abyss rank, gear score and combat power, the killer of the death marked transformed"></a></td>
   </tr>
+  <tr>
+    <th colspan="3">🐾 Pets</th>
+  </tr>
+  <tr>
+    <td colspan="3" align="center"><a href="docs/images/overlay-pets.png"><img src="docs/images/overlay-pets.png" width="306" alt="The pets overlay: the pets that got souls last, with their levels, souls and those left for MAX"></a> <a href="docs/images/overlay-soul-shop.png"><img src="docs/images/overlay-soul-shop.png" width="306" alt="The soul shop with each pet's level, souls and those left for MAX beside its name"></a></td>
+  </tr>
 </table>
 
 ### The app window
@@ -81,7 +88,7 @@ Each fight also keeps its timeline, deaths, buff uptimes and casts:
   </tr>
 </table>
 
-Each plugin's own page has more: [Combat Meter](plugins/combat_meter/README.md), [Auras](plugins/auras/README.md), [Ping](plugins/ping/README.md), [Combat Power](plugins/combat_power/README.md), [PvP](plugins/pvp/README.md).
+Each plugin's own page has more: [Combat Meter](plugins/combat_meter/README.md), [Auras](plugins/auras/README.md), [Ping](plugins/ping/README.md), [Combat Power](plugins/combat_power/README.md), [PvP](plugins/pvp/README.md), [Pets](plugins/pets/README.md).
 
 ---
 
@@ -141,7 +148,7 @@ Automated checks (`tools/check_forbidden_apis.sh`) run on every build and CI tes
 ### Companion App Window
 The companion app window opens on start and can be restored anytime by clicking the system tray icon:
 - **Dashboard:** Live capture status, connected server IP, packet rates, manual capture recording, and quick folder links.
-- **Plugin Pages:** Dedicated tabs for **Combat Meter**, **Auras**, **Ping**, **Combat Power** and **PvP** to view detailed fight breakdowns, timeline charts, death logs, buff uptimes, your PvP session, and tweak overlay appearance.
+- **Plugin Pages:** Dedicated tabs for **Combat Meter**, **Auras**, **Ping**, **Combat Power**, **PvP** and **Pets** to view detailed fight breakdowns, timeline charts, death logs, buff uptimes, your PvP session, and tweak overlay appearance.
 - **Settings:** Adjust window preferences, *Start with Windows*, notification alerts, network capture port, and automatic update checks. All changes save automatically as you make them.
 - **System Tray:** Closing the main window minimizes it to the tray. Right-click the tray icon to open folder locations, `config.json`, logs, or exit.
 
@@ -225,6 +232,7 @@ Each plugin's configuration options are stored in their respective sections and 
 - [📶 Ping Configuration](plugins/ping/README.md#configuration) (`ping`)
 - [🎯 Combat Power Configuration](plugins/combat_power/README.md#configuration) (`combat_power`)
 - [💀 PvP Configuration](plugins/pvp/README.md#configuration) (`pvp`)
+- [🐾 Pets Configuration](plugins/pets/README.md#configuration) (`pets`)
 
 ### Data & File Locations
 All files are saved under `%APPDATA%\aion2-combat-meter\`:

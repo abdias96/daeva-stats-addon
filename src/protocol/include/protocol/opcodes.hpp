@@ -70,6 +70,11 @@ inline constexpr uint16_t RankingPoints = 0x73E2;
 /// The local player's Abyss Points and the season's cap on them, on each map and
 /// as they change.
 inline constexpr uint16_t AbyssPoints = 0xABFF;
+/// The local player's pets, whole: each one's level and souls, as they enter the world.
+/// Layout from the MIT-licensed AION2-pet-tracker.
+inline constexpr uint16_t PetList = 0x0090;
+/// Souls the local player just got for one pet.
+inline constexpr uint16_t PetSouls = 0x0D90;
 /// Layout not known yet: kept raw for the replay tool's --unknown dump.
 inline constexpr uint16_t RemainingHp = 0x008D;
 inline constexpr uint16_t PartyRoster = 0x0297;
@@ -112,6 +117,8 @@ inline constexpr uint16_t Bundle = 0xFFFF;
         case opcode::KillNotice: return "kill_notice";
         case opcode::RankingPoints: return "ranking_points";
         case opcode::AbyssPoints: return "abyss_points";
+        case opcode::PetList: return "pet_list";
+        case opcode::PetSouls: return "pet_souls";
         case opcode::RemainingHp: return "remaining_hp";
         case opcode::PartyRoster: return "party_roster";
         case opcode::Bundle: return "bundle";

@@ -1,7 +1,7 @@
 # Agent Guidelines & Architecture Reference: Daeva Stats addon
 
 The rules, architecture and invariants for anyone, agent or human, working on
-`aion2-combat-meter`. It follows the conventions of `ffxiv-hub`, which several parts
+`daeva-stats-addon`. It follows the conventions of `ffxiv-hub`, which several parts
 were ported from, its plugin layout among them.
 
 Each feature is a plugin with rules of its own, next to it. Read them before touching

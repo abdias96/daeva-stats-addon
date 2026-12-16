@@ -19,6 +19,8 @@ constexpr size_t kFuzzyLetters = 8;
 constexpr size_t kCutLetters = 5;
 /// The most pieces a title is put together from.
 constexpr int kTitlePieces = 4;
+/// How wide the dots of a name cut short are, in heights of its letters.
+constexpr float kDotsWidth = 1.5f;
 /// Names lined up that make a list without the word "soul".
 constexpr size_t kListNames = 3;
 
@@ -42,6 +44,8 @@ struct Title {
     std::string letters;
     TextRect rect;
     bool cut{false};
+    /// As wide as the titles cut on the page: its dots may have gone unread.
+    bool full{false};
 };
 
 struct Found {
@@ -195,6 +199,17 @@ Title title_at(std::span<const TextLine> lines, const TextLine& line, size_t at)
 /// cuts "Ultimate Wind Spirit" to "Ultimate Wi..." and the Water one to "Ultimate W...".
 bool is_thin(char c) { return c == 'i' || c == 'l' || c == 'j'; }
 
+/// `whole` and the pets whose longer names start with the letters too; none if over two.
+std::vector<uint32_t> pets_starting(std::string_view letters, uint32_t whole) {
+    std::vector<uint32_t> pets{whole};
+    for (const Wanted& name : wanted_names()) {
+        if (name.letters.size() <= letters.size() || !name.letters.starts_with(letters)) continue;
+        if (std::find(pets.begin(), pets.end(), name.pet_id) == pets.end()) pets.push_back(name.pet_id);
+    }
+    if (pets.size() > 2) pets.clear();
+    return pets;
+}
+
 /// The pets a title may be, two at most; none if more. Whole names go first, then names
 /// that start so, then both with one letter misread.
 std::vector<uint32_t> pets_titled(const Title& title) {
@@ -203,7 +218,8 @@ std::vector<uint32_t> pets_titled(const Title& title) {
         if (fuzzy && read.size() < kFuzzyLetters) break;
         if (!title.cut) {
             for (const Wanted& name : wanted_names()) {
-                if (fuzzy ? one_letter_apart(read, name.letters) : read == name.letters) return {name.pet_id};
+                if (!(fuzzy ? one_letter_apart(read, name.letters) : read == name.letters)) continue;
+                return title.full ? pets_starting(read, name.pet_id) : std::vector<uint32_t>{name.pet_id};
             }
         }
         // The dots may be missed, or the rest covered: then too the start may be enough.
@@ -226,17 +242,24 @@ std::vector<uint32_t> pets_titled(const Title& title) {
 
 /// The cards of the game's shop.
 std::vector<ShopMatch> find_cards(std::span<const TextLine> lines) {
-    std::vector<ShopMatch> cards;
+    std::vector<Title> titles;
     for (const TextLine& line : lines) {
         for (size_t i = 0; i < line.size(); ++i) {
             const std::string folded = game::fold_name(line[i].text);
             if (is_loot_word(folded)) break; // the chat: "Obtained Pet: Klaw"
             if (!is_pet_word(std::string_view(folded).substr(0, folded.find(' ')))) continue;
-            const Title title = title_at(lines, line, i);
-            const std::vector<uint32_t> pets = pets_titled(title);
-            if (pets.empty()) continue;
-            cards.push_back({pets[0], title.rect, pets.size() > 1 ? pets[1] : 0, true});
+            titles.push_back(title_at(lines, line, i));
         }
+    }
+    float widest = 0.0f;
+    for (const Title& title : titles) {
+        if (title.cut) widest = std::max(widest, title.rect.w);
+    }
+    std::vector<ShopMatch> cards;
+    for (Title& title : titles) {
+        title.full = !title.cut && widest > 0.0f && title.rect.w + kDotsWidth * title.rect.h > 0.9f * widest;
+        const std::vector<uint32_t> pets = pets_titled(title);
+        if (!pets.empty()) cards.push_back({pets[0], title.rect, pets.size() > 1 ? pets[1] : 0, true});
     }
     return cards;
 }
@@ -313,14 +336,20 @@ std::vector<ShopMatch> keep_unread_cards(const std::vector<ShopMatch>& previous,
         return std::fabs(ax - bx) < 3.0f * a.rect.h && std::fabs(a.rect.y - b.rect.y) < a.rect.h;
     };
     std::vector<ShopMatch> missing;
+    std::vector<ShopMatch> disputed;
     size_t again = 0;
     for (const ShopMatch& old : previous) {
         if (!old.card) return next;
         const auto at = std::find_if(next.begin(), next.end(), [&](const ShopMatch& m) { return same_place(old, m); });
         if (at == next.end()) missing.push_back(old);
         else if (at->pet_id == old.pet_id) ++again;
+        else if (at->pet_id != old.or_pet_id && at->or_pet_id != old.pet_id) disputed.push_back(*at);
     }
     if (again == 0 || again * 2 < previous.size()) return next;
+    // Same page, another pet on the same card: one of the two readings is wrong.
+    std::erase_if(next, [&](const ShopMatch& m) {
+        return std::any_of(disputed.begin(), disputed.end(), [&](const ShopMatch& d) { return same_place(d, m); });
+    });
     next.insert(next.end(), missing.begin(), missing.end());
     return next;
 }

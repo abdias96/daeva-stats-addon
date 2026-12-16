@@ -190,6 +190,13 @@ if(AION2_WINDOWS)
         target_link_libraries(aion2-combat-meter PRIVATE d3dcompiler)
     endif()
 
+    if(BUILD_TESTS)
+        # Reads a drawn shop at every window size, with Windows' own recognition.
+        add_executable(shop_sizes tools/shop_sizes/main.cpp src/app/src/win32/screen_text.cpp
+                       src/app/src/win32/text_recognizer.cpp)
+        target_link_libraries(shop_sizes PRIVATE aion2_app_core aion2_warnings runtimeobject)
+    endif()
+
     # The release zip holds the meter and its licences. The replay tool is its own release asset
     # (ci.yml), outside the zip and the updater; the docs live in the repository.
     install(TARGETS aion2-combat-meter RUNTIME DESTINATION .)

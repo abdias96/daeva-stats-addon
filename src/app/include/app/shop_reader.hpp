@@ -51,7 +51,8 @@ struct ShopMatch {
 
 /// `next`, with the cards of `previous` it misses: the recognition drops a title now and
 /// then, and the count would blink. Only while the page stands still, that is, while half
-/// of the previous cards or more are read again where they were.
+/// of the previous cards or more are read again where they were. A card the two take for
+/// different pets is left out: no count is better than another pet's.
 [[nodiscard]] std::vector<ShopMatch> keep_unread_cards(const std::vector<ShopMatch>& previous, std::vector<ShopMatch> next);
 
 } // namespace aion2::app

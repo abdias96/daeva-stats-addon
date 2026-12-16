@@ -6,17 +6,22 @@
 #include <inspectable.h>
 #include <roapi.h>
 #include <robuffer.h>
+#include <windows.globalization.h>
 #include <windows.graphics.imaging.h>
 #include <windows.storage.streams.h>
 #include <winstring.h>
 #include <wrl/client.h>
 
+#include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
 #include <memory>
+#include <string_view>
 
 using Microsoft::WRL::ComPtr;
+namespace globalization = ABI::Windows::Globalization;
 namespace imaging = ABI::Windows::Graphics::Imaging;
 namespace streams = ABI::Windows::Storage::Streams;
 
@@ -58,14 +63,14 @@ struct OcrOperationAbi : IInspectable {
 
 struct OcrEngineAbi : IInspectable {
     virtual HRESULT STDMETHODCALLTYPE RecognizeAsync(imaging::ISoftwareBitmap* bitmap, OcrOperationAbi** result) = 0;
-    virtual HRESULT STDMETHODCALLTYPE get_RecognizerLanguage(void** value) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_RecognizerLanguage(globalization::ILanguage** value) = 0;
 };
 
 struct OcrEngineStaticsAbi : IInspectable {
     virtual HRESULT STDMETHODCALLTYPE get_MaxImageDimension(UINT32* value) = 0;
-    virtual HRESULT STDMETHODCALLTYPE get_AvailableRecognizerLanguages(void** value) = 0;
-    virtual HRESULT STDMETHODCALLTYPE IsLanguageSupported(void* language, boolean* value) = 0;
-    virtual HRESULT STDMETHODCALLTYPE TryCreateFromLanguage(void* language, OcrEngineAbi** value) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_AvailableRecognizerLanguages(VectorViewAbi<globalization::ILanguage>** value) = 0;
+    virtual HRESULT STDMETHODCALLTYPE IsLanguageSupported(globalization::ILanguage* language, boolean* value) = 0;
+    virtual HRESULT STDMETHODCALLTYPE TryCreateFromLanguage(globalization::ILanguage* language, OcrEngineAbi** value) = 0;
     virtual HRESULT STDMETHODCALLTYPE TryCreateFromUserProfileLanguages(OcrEngineAbi** value) = 0;
 };
 
@@ -98,6 +103,43 @@ std::string utf8(HSTRING text) {
     return out;
 }
 
+/// Whether the language is written with the letters the names are in: a Russian or Arabic
+/// recognition would read them as its own.
+bool is_latin(globalization::ILanguage* language) {
+    constexpr std::array<std::string_view, 6> kOther{"ru", "uk", "bg", "el", "ar", "sr-Cyrl"};
+    HSTRING text = nullptr;
+    if (language == nullptr || FAILED(language->get_LanguageTag(&text))) return false;
+    const std::string tag = utf8(text);
+    WindowsDeleteString(text);
+    return std::none_of(kOther.begin(), kOther.end(), [&](std::string_view o) { return tag.starts_with(o); });
+}
+
+/// The recognition of the user's languages, or else any installed: Windows has none for a
+/// language whose pack was never added, and English reads the names as well.
+HRESULT open_engine(OcrEngineStaticsAbi& statics, ComPtr<OcrEngineAbi>& out) {
+    const HRESULT hr = statics.TryCreateFromUserProfileLanguages(out.ReleaseAndGetAddressOf());
+    ComPtr<globalization::ILanguage> language;
+    if (SUCCEEDED(hr) && out && SUCCEEDED(out->get_RecognizerLanguage(language.GetAddressOf())) &&
+        is_latin(language.Get())) {
+        return hr;
+    }
+    ComPtr<VectorViewAbi<globalization::ILanguage>> installed;
+    unsigned count = 0;
+    if (FAILED(statics.get_AvailableRecognizerLanguages(installed.GetAddressOf())) || FAILED(installed->get_Size(&count))) {
+        return hr;
+    }
+    for (unsigned i = 0; i < count; ++i) {
+        ComPtr<OcrEngineAbi> engine;
+        if (FAILED(installed->GetAt(i, language.ReleaseAndGetAddressOf())) || !is_latin(language.Get()) ||
+            FAILED(statics.TryCreateFromLanguage(language.Get(), engine.GetAddressOf())) || !engine) {
+            continue;
+        }
+        out = engine;
+        return S_OK;
+    }
+    return hr;
+}
+
 } // namespace
 
 namespace aion2::app::win32 {
@@ -120,13 +162,13 @@ bool TextRecognizer::create(std::string& error) {
     }
     UINT32 side = 0;
     hr = statics->get_MaxImageDimension(&side);
-    if (SUCCEEDED(hr)) hr = statics->TryCreateFromUserProfileLanguages(engine->ocr.GetAddressOf());
+    if (SUCCEEDED(hr)) hr = open_engine(*statics.Get(), engine->ocr);
     if (FAILED(hr)) {
         error = hresult_text("opening a language", hr);
         return false;
     }
     if (!engine->ocr) {
-        error = "Windows has no text recognition for your languages. Add it in Settings, Time & language, Language.";
+        error = "Windows has no text recognition installed. Add a language with it in Settings, Time & language, Language.";
         return false;
     }
     hr = factory(L"Windows.Graphics.Imaging.SoftwareBitmap", __uuidof(imaging::ISoftwareBitmapStatics),

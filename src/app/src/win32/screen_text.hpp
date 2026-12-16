@@ -20,6 +20,9 @@ struct ShopReading {
     std::vector<ShopMatch> rows;
 };
 
+/// How much a window's picture is enlarged for the reading number `turn`.
+[[nodiscard]] float picture_scale(int width, int height, int max_side, size_t turn) noexcept;
+
 /**
  * @brief Reads the soul shop's rows off the game's window, on a thread of its own.
  *

@@ -24,6 +24,8 @@ constexpr auto kShop = 400ms;
 constexpr int kSmallHeight = 1300;
 /// The sizes it is read at, one per reading. Each misses a few titles the others get,
 /// and those are kept from one reading to the next.
+constexpr int kTinyHeight = 800;
+constexpr std::array<float, 3> kTinyScales{1.75f, 3.0f, 2.25f};
 constexpr std::array<float, 3> kSmallScales{1.75f, 1.25f, 2.0f};
 constexpr std::array<float, 3> kLargeScales{1.0f, 1.25f, 1.5f};
 /// Lines about souls or pets that go to the log, to see how the game words them.
@@ -48,8 +50,7 @@ bool take_picture(const RECT& area, const std::vector<RECT>& covered, int max_si
                   Picture& out) {
     const int from_w = area.right - area.left;
     const int from_h = area.bottom - area.top;
-    float scale = (from_h < kSmallHeight ? kSmallScales : kLargeScales)[turn % kSmallScales.size()];
-    scale = std::min(scale, static_cast<float>(max_side) / static_cast<float>(std::max(from_w, from_h)));
+    const float scale = picture_scale(from_w, from_h, max_side, turn);
     const int w = static_cast<int>(static_cast<float>(from_w) * scale);
     const int h = static_cast<int>(static_cast<float>(from_h) * scale);
 
@@ -117,6 +118,13 @@ void log_lines(const std::vector<TextLine>& lines, size_t rows, std::set<std::st
 }
 
 } // namespace
+
+float picture_scale(int width, int height, int max_side, size_t turn) noexcept {
+    const float scale = (height < kTinyHeight    ? kTinyScales
+                         : height < kSmallHeight ? kSmallScales
+                                                 : kLargeScales)[turn % kSmallScales.size()];
+    return std::min(scale, static_cast<float>(max_side) / static_cast<float>(std::max(width, height)));
+}
 
 ScreenText::~ScreenText() { stop(); }
 

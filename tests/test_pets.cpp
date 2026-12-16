@@ -287,3 +287,17 @@ TEST_CASE(ShopReader, KeepsACardTheNextReadingMissesWhileThePageStands) {
     TEST_ASSERT_EQ(app::keep_unread_cards({a, b, c}, {a, other}).size(), size_t{2});
     TEST_ASSERT(app::keep_unread_cards({a, b, c}, {}).empty());
 }
+
+TEST_CASE(ShopReader, DropsACardTwoReadingsDisagreeOn) {
+    const app::ShopMatch a{1005, {846, 199, 51, 9}, 0, true};
+    const app::ShopMatch b{1006, {1001, 236, 66, 11}, 0, true};
+    const app::ShopMatch c{1008, {1149, 250, 94, 11}, 0, true};
+    const app::ShopMatch other{1013, {1001, 236, 66, 11}, 0, true};
+    const auto rows = app::keep_unread_cards({a, b, c}, {a, other, c});
+    TEST_ASSERT_EQ(rows.size(), size_t{2});
+    TEST_ASSERT_EQ(rows[0].pet_id, 1005u);
+    TEST_ASSERT_EQ(rows[1].pet_id, 1008u);
+    // The same pet, read now as one of the two it may be, is no disagreement.
+    const app::ShopMatch either{1006, {1001, 236, 66, 11}, 1013, true};
+    TEST_ASSERT_EQ(app::keep_unread_cards({a, either, c}, {a, other, c}).size(), size_t{3});
+}

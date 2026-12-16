@@ -171,10 +171,16 @@ if(AION2_WINDOWS)
         src/app/src/win32/overlay_window.cpp
         src/app/resources/app.rc
     )
+    # The target keeps upstream's name, for merges; what it builds is ours.
+    set_target_properties(aion2-combat-meter PROPERTIES OUTPUT_NAME daeva-stats)
     target_link_libraries(aion2-combat-meter PRIVATE aion2_app_core aion2_warnings d3d11 dxgi dwmapi)
     if(MSVC)
         # app.rc embeds app.manifest; the linker must not add a second one.
         target_link_options(aion2-combat-meter PRIVATE "/MANIFEST:NO")
+    else()
+        # wWinMain, from mingw's startup code.
+        target_link_options(aion2-combat-meter PRIVATE -municode)
+        target_link_libraries(aion2-combat-meter PRIVATE d3dcompiler)
     endif()
 
     # The release zip holds the meter alone. The replay tool is its own release asset

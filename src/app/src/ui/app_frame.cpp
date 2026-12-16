@@ -141,7 +141,7 @@ void render_sidebar(const AppFrameInput& in, AppViewState& state) {
     ImGui::BeginGroup();
     ImGui::SetCursorPosY(brand_y + m(1.0f));
     ImGui::PushFont(bold_font());
-    text_colored_u32(colors::TextPrimary, "AION 2 METER");
+    text_colored_u32(colors::TextPrimary, "DAEVA STATS");
     ImGui::PopFont();
     text_colored_u32(colors::TextDim, "v%s", VERSION_STRING);
     ImGui::EndGroup();

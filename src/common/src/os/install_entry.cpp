@@ -18,7 +18,7 @@ namespace aion2::os {
 
 namespace {
 
-constexpr const wchar_t* kUninstallKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AION2CombatMeter";
+constexpr const wchar_t* kUninstallKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DaevaStats";
 
 /// A REG_SZ value, or empty when it is missing or of another type.
 std::wstring read_string(HKEY key, const wchar_t* name) {

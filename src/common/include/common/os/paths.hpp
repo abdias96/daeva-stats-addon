@@ -6,9 +6,9 @@
 
 namespace aion2::os {
 
-/// Folder holding config.json and the logs: %APPDATA%\aion2-combat-meter on Windows, read
+/// Folder holding config.json and the logs: %APPDATA%\daeva-stats on Windows, read
 /// as UTF-16 so a user folder outside the ANSI code page survives, and
-/// $HOME/.config/aion2-combat-meter on the mock. Empty when the variable is unset.
+/// $HOME/.config/daeva-stats on the mock. Empty when the variable is unset.
 [[nodiscard]] std::filesystem::path app_data_dir();
 
 /// Folder holding the running executable, from GetModuleFileNameW. Empty on the

@@ -276,6 +276,17 @@ struct WindowSettings {
     int fight_list_width{0};
 };
 
+/// The link to the player's Daeva Stats account (app::DaevaLink). Written by hand in
+/// app_settings.cpp, as `code` is a string.
+struct DaevaSettings {
+    /// Upload the local player's PvP records. Off until the player turns it on.
+    bool enabled{false};
+    /// The code their account page gives out, "ds_..."; empty for none.
+    std::string code;
+
+    bool operator==(const DaevaSettings&) const = default;
+};
+
 struct AppSettings {
     /// Each plugin's master switch, `plugin_enabled` in its section (the descriptor's
     /// config_section). Not in the key tables: written by hand in app_settings.cpp,
@@ -293,6 +304,7 @@ struct AppSettings {
     /// unqualified `meter::` in the same class ("changes meaning").
     aion2::meter::MeterSettings meter;
     HistorySettings history;
+    DaevaSettings daeva;
 };
 
 inline constexpr std::array<config::ConfigKey<CaptureSettings>, 2> kCaptureKeys{{

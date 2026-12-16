@@ -9,6 +9,7 @@
 #include "app/app_settings.hpp"
 #include "app/history_list.hpp"
 #include "app/timeline_chart.hpp"
+#include "app/daeva_link.hpp"
 #include "app/updater.hpp"
 #include "common/micros.hpp"
 #include "meter/fight_detail.hpp"
@@ -88,6 +89,8 @@ struct AppFrameInput {
     std::string log_path;
     /// The updater's state; unset where there is none (the screenshots).
     std::optional<UpdateStatus> update;
+    /// The Daeva Stats link's state; unset where there is none (a replay, the screenshots).
+    std::optional<DaevaStatus> daeva;
 };
 
 /// Files and folders the window asks to open.
@@ -127,6 +130,9 @@ struct AppActions {
     bool check_updates{false};
     bool install_update{false};
     bool open_release_notes{false};
+    /// Daeva Stats: check the code now, open the account page that gives it out.
+    bool check_daeva{false};
+    bool open_daeva_account{false};
 };
 
 /// Draws the window's contents filling the display. A no-op where ImGui is not

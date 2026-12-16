@@ -12,11 +12,11 @@ namespace aion2::os {
  */
 class SingleInstance {
 public:
-    static constexpr const char* DEFAULT_MUTEX_NAME = "Aion2CombatMeterSingleInstanceMutex";
+    static constexpr const char* DEFAULT_MUTEX_NAME = "DaevaStatsSingleInstanceMutex";
     static constexpr const wchar_t* ACTIVATION_MESSAGE_NAME = L"AION2_COMBAT_METER_ACTIVATE";
     /// The running instance's tray window class (TrayIcon): the one window the
     /// activation message goes to.
-    static constexpr const wchar_t* ACTIVATION_WINDOW_CLASS = L"Aion2CombatMeterTray";
+    static constexpr const wchar_t* ACTIVATION_WINDOW_CLASS = L"DaevaStatsTray";
 
     explicit SingleInstance(std::string mutex_name = DEFAULT_MUTEX_NAME);
     ~SingleInstance();

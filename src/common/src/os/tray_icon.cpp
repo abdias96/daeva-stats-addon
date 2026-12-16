@@ -108,7 +108,7 @@ bool TrayIcon::create(uint32_t icon_resource, uint32_t activation_message) {
 
     // A hidden top-level window rather than a message-only one: a second instance
     // finds it by class with FindWindowW, which sees top-level windows only.
-    HWND hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, kTrayClass, L"AION 2 Combat Meter", WS_POPUP, 0, 0, 0, 0,
+    HWND hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, kTrayClass, L"Daeva Stats", WS_POPUP, 0, 0, 0, 0,
                                 nullptr, nullptr, inst, this);
     if (hwnd == nullptr) return false;
     m_hwnd = hwnd;
@@ -125,7 +125,7 @@ bool TrayIcon::create(uint32_t icon_resource, uint32_t activation_message) {
     nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     nid.uCallbackMessage = kTrayMessage;
     nid.hIcon = icon;
-    copy_wide(nid.szTip, ARRAYSIZE(nid.szTip), m_tooltip.empty() ? "AION 2 Combat Meter" : m_tooltip);
+    copy_wide(nid.szTip, ARRAYSIZE(nid.szTip), m_tooltip.empty() ? "Daeva Stats" : m_tooltip);
     if (!Shell_NotifyIconW(NIM_ADD, &nid)) {
         DestroyWindow(hwnd);
         m_hwnd = nullptr;

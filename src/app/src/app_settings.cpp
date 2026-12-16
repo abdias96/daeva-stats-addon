@@ -1,5 +1,7 @@
 #include "app/app_settings.hpp"
 
+#include "app/daeva_link.hpp"
+
 #include "common/config/json_file.hpp"
 
 #include <algorithm>
@@ -19,6 +21,7 @@ constexpr const char* kPower = aion2::plugins::COMBAT_POWER.config_section;
 constexpr const char* kPvp = aion2::plugins::PVP.config_section;
 constexpr const char* kMeter = aion2::plugins::COMBAT_METER.config_section;
 constexpr const char* kHistory = "history";
+constexpr const char* kDaeva = "daeva_stats";
 
 /// An executable name: letters, digits, dot, dash, underscore and space only, so a
 /// hand-edited value can only ever name a process, never a path.
@@ -111,6 +114,7 @@ const std::vector<uint32_t>& pins_for(const AuraSettings& settings, game::AionCl
 void sanitize(AppSettings& s) {
     s.capture.server_port = std::clamp(s.capture.server_port, 1, 65535);
     if (!plausible_exe_name(s.capture.game_process)) s.capture.game_process = CaptureSettings{}.game_process;
+    if (!plausible_daeva_code(s.daeva.code)) s.daeva.code.clear();
     s.overlay.background_opacity = std::clamp(s.overlay.background_opacity, 0.0f, 1.0f);
     s.overlay.opacity = std::clamp(s.overlay.opacity, kMinOverlayOpacity, 1.0f);
     s.overlay.scale = std::clamp(s.overlay.scale, 0.6f, 2.5f);
@@ -207,6 +211,10 @@ config::JsonValue settings_to_json(const AppSettings& s) {
     config::JsonValue history;
     config::write_keys<HistorySettings>(kHistoryKeys, s.history, history);
     root[kHistory] = std::move(history);
+    config::JsonValue daeva;
+    daeva["enabled"] = s.daeva.enabled;
+    daeva["code"] = s.daeva.code;
+    root[kDaeva] = std::move(daeva);
     write_switches(s.plugins, root);
     return root;
 }
@@ -231,6 +239,8 @@ AppSettings settings_from_json(const config::JsonValue& json) {
     config::read_keys<PvpSettings>(kPvpKeys, json[kPvp], s.pvp);
     config::read_keys<meter::MeterSettings>(meter::kMeterSettingKeys, json[kMeter], s.meter);
     config::read_keys<HistorySettings>(kHistoryKeys, json[kHistory], s.history);
+    s.daeva.enabled = json[kDaeva]["enabled"].as_bool(false);
+    s.daeva.code = json[kDaeva]["code"].as_string();
     sanitize(s);
     return s;
 }

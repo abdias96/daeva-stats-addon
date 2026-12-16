@@ -17,8 +17,10 @@
 #include <set>
 #include <span>
 
+#ifdef _MSC_VER
 #pragma comment(lib, "iphlpapi.lib")
 #pragma comment(lib, "ws2_32.lib")
+#endif
 
 namespace aion2::capture {
 

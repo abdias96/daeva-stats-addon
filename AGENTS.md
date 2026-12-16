@@ -34,10 +34,12 @@ The meter **reads** the game's network traffic and **draws its own window**. It 
   functions);
 - sends anything: no packets (`pcap_sendpacket`, `pcap_inject`, WinDivert), no input
   (`SendInput`, `keybd_event`, `mouse_event`, `PostThreadMessage` to the game);
-- talks to any server but GitHub's, and to GitHub only for the update check (Self-update):
-  one HTTPS request at start, which `check_for_updates` turns off, and a download
-  when the user clicks **Update & restart**. Nothing reaches the game or its servers;
-  there are no uploads and no telemetry.
+- talks to any server but daevastats.com, and to it only for the link the player turns
+  on (`DaevaLink`, Settings → Daeva Stats), off by default: their own PvP records, with
+  the opponent's class, level, combat power and rank, never their name, server or
+  legion. Nothing reaches the game or its servers, and there is no telemetry. A
+  recording played back (`--replay`) uploads nothing. Upstream's self-update is kept
+  in the tree but not wired up: its releases are not ours.
 
 `tools/check_forbidden_apis.sh` greps our code (not `src/third_party`) for those APIs,
 and keeps every network API in `src/common/src/os/http_client.cpp`.

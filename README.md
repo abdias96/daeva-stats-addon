@@ -1,3 +1,5 @@
+> **Daeva Stats addon.** A fork of [AION 2 Combat Meter](https://github.com/mgauna-ar/aion2-combat-meter) (MIT License) that can link your PvP record to your profile on daevastats.com. Not affiliated with NCSOFT. NCSOFT's rules forbid unauthorised third-party programs; use it at your own risk.
+
 # AION 2 Combat Meter
 
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6)
@@ -121,7 +123,7 @@ However, the meter is engineered from the ground up to be **100% passive and com
 - 🚫 **Never touches the game process:** No process handle (`OpenProcess`), no reading or writing game memory, no DLL injection, and no API hooks (DirectX, system, or input hooks). It discovers the game connection solely through Windows' standard TCP table.
 - 🚫 **Never sends network packets:** No packet injection (`pcap_sendpacket`, WinDivert) and no simulated keystrokes or mouse actions (`SendInput`). Npcap operates strictly in read-only mode, filtered to server traffic.
 - 🪟 **Standard external desktop window:** Overlays are normal, transparent, click-through Windows desktop windows placed on top of the game (identical to Discord, OBS, or Steam overlays). Nothing is injected into the DirectX rendering pipeline.
-- 🔒 **Zero telemetry:** The only outbound network call is an HTTPS check to GitHub on startup to check for new releases. No combat data, analytics, character names, or telemetry are ever uploaded.
+- 🔒 **Uploads only what you turn on:** with **Settings → Daeva Stats** off (the default) the app contacts no server. On, it sends your own PvP kills, deaths and assists to your daevastats.com account; of the other player, only class, level, combat power and rank, never a name, server or legion.
 
 Automated checks (`tools/check_forbidden_apis.sh`) run on every build and CI test to guarantee these passive invariants are never violated.
 

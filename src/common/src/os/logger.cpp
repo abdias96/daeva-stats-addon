@@ -71,7 +71,7 @@ bool Logger::init(const std::filesystem::path& custom_path, bool rotate) {
         g_log_file.open(g_active_path, std::ios::out | std::ios::trunc);
         if (g_log_file.is_open()) {
             g_log_file << "=======================================================\n"
-                       << "  AION 2 Combat Meter Log Started: " << get_timestamp_string() << "\n"
+                       << "  Daeva Stats Log Started: " << get_timestamp_string() << "\n"
                        << "=======================================================\n"
                        << std::flush;
             return true;
@@ -112,7 +112,7 @@ std::filesystem::path Logger::default_log_path() {
 void Logger::shutdown() {
     std::lock_guard<std::mutex> lock(g_log_mutex);
     if (g_log_file.is_open()) {
-        g_log_file << "AION 2 Combat Meter Log Closed: " << get_timestamp_string() << "\n\n";
+        g_log_file << "Daeva Stats Log Closed: " << get_timestamp_string() << "\n\n";
         g_log_file.close();
     }
 }

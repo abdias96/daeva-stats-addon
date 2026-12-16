@@ -18,7 +18,7 @@ namespace aion2::os {
 namespace {
 
 constexpr const wchar_t* kRunKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-constexpr const wchar_t* kValueName = L"AION2CombatMeter";
+constexpr const wchar_t* kValueName = L"DaevaStats";
 
 /// The running executable's full path, however long.
 std::wstring executable_path() {

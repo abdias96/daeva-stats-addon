@@ -30,7 +30,7 @@ namespace aion2::app::win32 {
  */
 class AppWindow {
 public:
-    static constexpr const wchar_t* kWindowClass = L"Aion2CombatMeterApp";
+    static constexpr const wchar_t* kWindowClass = L"DaevaStatsApp";
 
     AppWindow() = default;
     ~AppWindow();

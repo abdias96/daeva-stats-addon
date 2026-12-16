@@ -24,7 +24,7 @@ void window_card(const AppFrameInput& in, AppActions& out) {
     WindowSettings& w = in.settings->window;
     setting_switch("Open this window at start", "Off, the meter starts in the tray.", &w.open_at_start, out);
     setting_switch("Close to tray", "Closing the window hides it; the tray's Exit quits.", &w.close_to_tray, out);
-    setting_switch("Notifications", "Tray notices: a capture that failed to start, a recording, a new version.",
+    setting_switch("Notifications", "Tray notices: a capture that failed to start, a recording.",
                    &w.notifications, out);
     bool start = in.start_with_windows;
     if (setting_toggle("Start with Windows", "Launch the meter when you sign in to Windows.", &start)) {
@@ -83,6 +83,77 @@ void hotkeys_card() {
 }
 
 /// The status line under the version: what the last check or install found.
+void daeva_status_line(const AppFrameInput& in, const DaevaStatus& status) {
+    ImGui::PushTextWrapPos(0.0f);
+    if (status.checking) {
+        text_colored_u32(colors::TextMuted, "Checking the code...");
+    } else if (status.state == DaevaState::BadCode) {
+        text_colored_u32(colors::WarningLight, "The site doesn't know this code. Create a new one in your account.");
+    } else if (status.state == DaevaState::Retrying) {
+        text_colored_u32(colors::WarningLight, "No answer from the site (%s). It will be tried again.",
+                         status.error.c_str());
+    } else if (status.characters && status.characters->empty()) {
+        text_colored_u32(colors::WarningLight, "The code works, but your account has no verified character yet.");
+    } else if (status.characters) {
+        std::string names;
+        for (const std::string& name : *status.characters) names += (names.empty() ? "" : ", ") + name;
+        text_colored_u32(colors::SuccessLight, "Linked: %s", names.c_str());
+    } else if (status.state == DaevaState::NoCode) {
+        text_colored_u32(colors::TextDim, "Paste the code from your account to link it.");
+    }
+    if (in.settings->daeva.enabled && !in.settings->plugins.pvp) {
+        text_colored_u32(colors::WarningLight, "The PvP plugin is off, so there is nothing to upload. Turn it on in its page.");
+    }
+    if (status.sent > 0 || status.waiting > 0) {
+        text_colored_u32(colors::TextDim, "%zu uploaded this session, %zu waiting", status.sent, status.waiting);
+    }
+    if (status.unlinked > 0) {
+        text_colored_u32(colors::WarningLight, "%zu on hold: that character is not on your account.",
+                         status.unlinked);
+    }
+    ImGui::PopTextWrapPos();
+}
+
+void daeva_card(const AppFrameInput& in, AppActions& out) {
+    begin_settings_card("##set_daeva", ICON_SWORDS, "DAEVA STATS", colors::Accent);
+    DaevaSettings& d = in.settings->daeva;
+    setting_switch("Upload my PvP",
+                   "Your kills, deaths and assists, to your profile. Of the other player: only class, level, "
+                   "combat power and rank.",
+                   &d.enabled, out);
+
+    begin_setting_row("Account code", "Create it in your account at daevastats.com.");
+    // Typed here, and handed on only once it is whole: a half-typed code is never sent.
+    static char code[64] = {};
+    static bool editing = false;
+    if (!editing) std::snprintf(code, sizeof(code), "%s", d.code.c_str());
+    ImGui::InputText("##daeva_code", code, sizeof(code), ImGuiInputTextFlags_Password | ImGuiInputTextFlags_CharsNoBlank);
+    const bool typing = ImGui::IsItemActive();
+    const std::string typed = code;
+    if (typed != d.code && (typed.empty() || plausible_daeva_code(typed))) {
+        d.code = typed;
+        out.save_settings = true;
+    }
+    editing = typing || typed != d.code;
+    end_setting_row();
+    if (!typing && typed != d.code) {
+        text_colored_u32(colors::WarningLight, "That is not a whole code: it starts with ds_ and has 35 characters.");
+    } else if (in.daeva) {
+        daeva_status_line(in, *in.daeva);
+    } else {
+        text_dim("Nothing is uploaded while playing back a recording.");
+    }
+    ImGui::Dummy(ImVec2(0.0f, m(4.0f)));
+
+    const char* check_label = ICON_REFRESH "  Check";
+    if (button(ICON_FILE "  Get a code")) out.open_daeva_account = true;
+    same_line_if_room(button_width(check_label));
+    ImGui::BeginDisabled(!in.daeva || d.code.empty() || in.daeva->checking);
+    if (button(check_label)) out.check_daeva = true;
+    ImGui::EndDisabled();
+    end_settings_card();
+}
+
 void update_status_line(const UpdateStatus& status) {
     const std::string next = status.release ? status.release->version.to_string() : std::string();
     ImGui::PushTextWrapPos(0.0f);
@@ -186,7 +257,8 @@ void updates_card(const AppFrameInput& in, AppActions& out) {
 
 void about_card(AppActions& out) {
     begin_settings_card("##set_about", ICON_INFO, "ABOUT", colors::Success);
-    text_colored_u32(colors::TextPrimary, "AION 2 Combat Meter %s", VERSION_STRING);
+    text_colored_u32(colors::TextPrimary, "Daeva Stats addon %s", VERSION_STRING);
+    text_dim("Based on AION 2 Combat Meter, by its contributors (MIT License).");
     ImGui::PushTextWrapPos(0.0f);
     text_dim("Settings are saved as you change them, to config.json. Edit that file only while the meter is "
              "closed.");
@@ -205,11 +277,18 @@ void render_settings_page(const AppFrameInput& in, AppViewState&, AppActions& ou
     ImGui::Dummy(ImVec2(0.0f, m(4.0f)));
     if (in.settings == nullptr) return;
     const SettingsSection sections[] = {
+        {[&] { daeva_card(in, out); }},
         {[&] { window_card(in, out); }},
         {[&] { capture_card(in, out); }},
         {[&] { hotkeys_card(); }},
-        {[&] { updates_card(in, out); }},
-        {[&] { about_card(out); }},
+        {[&] {
+            // No release feed of our own yet: the card shows only where there is one.
+            if (in.update) {
+                updates_card(in, out);
+                ImGui::Dummy(ImVec2(0.0f, m(metrics::Gutter)));
+            }
+            about_card(out);
+        }},
     };
     render_settings_grid(sections, sizeof(sections) / sizeof(sections[0]));
 }

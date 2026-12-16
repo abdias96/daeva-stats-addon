@@ -27,11 +27,11 @@ std::filesystem::path app_data_dir() {
     const DWORD len = GetEnvironmentVariableW(L"APPDATA", appdata.data(), needed);
     if (len == 0 || len >= needed) return {};
     appdata.resize(len);
-    return std::filesystem::path(appdata) / L"aion2-combat-meter";
+    return std::filesystem::path(appdata) / L"daeva-stats";
 #else
     const char* home = std::getenv("HOME");
     if (home == nullptr || home[0] == '\0') return {};
-    return std::filesystem::path(home) / ".config" / "aion2-combat-meter";
+    return std::filesystem::path(home) / ".config" / "daeva-stats";
 #endif
 }
 

@@ -94,7 +94,7 @@ bool AppWindow::create(const WindowSettings& settings, int icon_resource, std::s
     RegisterClassExW(&wc);
 
     const RECT r = start_rect(settings);
-    m_hwnd = CreateWindowExW(WS_EX_APPWINDOW, kWindowClass, L"AION 2 Combat Meter", WS_OVERLAPPEDWINDOW, r.left, r.top,
+    m_hwnd = CreateWindowExW(WS_EX_APPWINDOW, kWindowClass, L"Daeva Stats", WS_OVERLAPPEDWINDOW, r.left, r.top,
                              r.right - r.left, r.bottom - r.top, nullptr, nullptr, inst, this);
     if (m_hwnd == nullptr) {
         error = "cannot create the app window";

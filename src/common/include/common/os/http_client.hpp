@@ -6,6 +6,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -23,6 +24,9 @@ struct HttpRequest {
     std::function<void(size_t received, size_t total)> on_progress;
     /// Checked between reads; setting it makes the request fail early.
     const std::atomic<bool>* cancel{nullptr};
+    /// Off for a request that carries a credential: WinHTTP sends its headers again
+    /// to wherever a redirect points. The 3xx then comes back as the response.
+    bool follow_redirects{true};
 };
 
 struct HttpResponse {
@@ -30,14 +34,19 @@ struct HttpResponse {
     std::vector<uint8_t> body;
 };
 
-/// Whether https_get() can reach the network: WinHTTP on Windows, never on the mock.
+/// Whether https_get() and https_post() can reach the network: WinHTTP on Windows, never on the mock.
 [[nodiscard]] bool http_supported() noexcept;
 
-/// The meter's only network access, for the updater's requests to GitHub (AGENTS.md,
-/// "Passive only"); tools/check_forbidden_apis.sh keeps every network API in here.
+/// With https_post(), the app's only network access, for the Daeva Stats link
+/// (app::DaevaLink; AGENTS.md, "Passive only"); tools/check_forbidden_apis.sh keeps
+/// every network API in here.
 /// A GET over HTTPS, following redirects but never from HTTPS to HTTP. Any HTTP
 /// status comes back as a response. nullopt, with the reason in `error`, when no
 /// response came, the body passed `max_bytes`, or the request was cancelled.
 [[nodiscard]] std::optional<HttpResponse> https_get(const HttpRequest& request, std::string* error = nullptr);
+
+/// A POST of `body` over HTTPS, otherwise as https_get(). Never follows a redirect.
+[[nodiscard]] std::optional<HttpResponse> https_post(const HttpRequest& request, std::string_view body,
+                                                     std::string* error = nullptr);
 
 } // namespace aion2::os

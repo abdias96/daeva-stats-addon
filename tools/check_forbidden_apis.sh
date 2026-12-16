@@ -7,7 +7,7 @@
 # Process enumeration through a Toolhelp snapshot and the TCP table are allowed:
 # neither opens a handle to another process.
 #
-# Its one network access is the updater's HTTPS requests to GitHub, so network APIs
+# Its one network access is the Daeva Stats link's HTTPS requests, so network APIs
 # may appear in src/common/src/os/http_client.cpp alone.
 
 set -u

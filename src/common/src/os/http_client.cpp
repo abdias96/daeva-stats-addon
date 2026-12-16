@@ -47,7 +47,7 @@ std::string describe(const char* step, DWORD code) {
 }
 
 UniqueInternet open_session() {
-    const std::wstring agent = to_wide("aion2-combat-meter/" AION2_VERSION_STRING);
+    const std::wstring agent = to_wide("daeva-stats-addon/" AION2_VERSION_STRING);
     UniqueInternet session(WinHttpOpen(agent.c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                                        WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
     if (!session) {
@@ -73,15 +73,10 @@ bool cancelled(const HttpRequest& request) noexcept {
     return request.cancel != nullptr && request.cancel->load();
 }
 
-} // namespace
-
-bool http_supported() noexcept {
-    return true;
-}
-
-std::optional<HttpResponse> https_get(const HttpRequest& request, std::string* error) {
+/// `body` null for a GET.
+std::optional<HttpResponse> https_send(const HttpRequest& request, const std::string_view* body, std::string* error) {
     if (!request.url.starts_with("https://")) {
-        set_error(error, "only https:// URLs are fetched");
+        set_error(error, "only https:// URLs are allowed");
         return std::nullopt;
     }
     const std::wstring url = to_wide(request.url);
@@ -109,12 +104,20 @@ std::optional<HttpResponse> https_get(const HttpRequest& request, std::string* e
         set_error(error, describe("Connect", GetLastError()));
         return std::nullopt;
     }
-    const UniqueInternet handle(WinHttpOpenRequest(connection.get(), L"GET", path.c_str(), nullptr,
+    const UniqueInternet handle(WinHttpOpenRequest(connection.get(), body != nullptr ? L"POST" : L"GET", path.c_str(), nullptr,
                                                    WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
                                                    WINHTTP_FLAG_SECURE));
     if (!handle) {
         set_error(error, describe("Request", GetLastError()));
         return std::nullopt;
+    }
+
+    if (body != nullptr || !request.follow_redirects) {
+        DWORD disabled = WINHTTP_DISABLE_REDIRECTS;
+        if (!WinHttpSetOption(handle.get(), WINHTTP_OPTION_DISABLE_FEATURE, &disabled, sizeof(disabled))) {
+            set_error(error, describe("Request", GetLastError()));
+            return std::nullopt;
+        }
     }
 
     std::wstring headers;
@@ -125,7 +128,10 @@ std::optional<HttpResponse> https_get(const HttpRequest& request, std::string* e
         WinHttpAddRequestHeaders(handle.get(), headers.c_str(), static_cast<DWORD>(-1),
                                  WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
     }
-    if (!WinHttpSendRequest(handle.get(), WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
+    const DWORD length = body != nullptr ? static_cast<DWORD>(body->size()) : 0;
+    // WinHTTP takes the body as a mutable pointer and only reads it.
+    void* data = length > 0 ? const_cast<char*>(body->data()) : WINHTTP_NO_REQUEST_DATA;
+    if (!WinHttpSendRequest(handle.get(), WINHTTP_NO_ADDITIONAL_HEADERS, 0, data, length, length, 0) ||
         !WinHttpReceiveResponse(handle.get(), nullptr)) {
         set_error(error, describe("Request", GetLastError()));
         return std::nullopt;
@@ -173,6 +179,20 @@ std::optional<HttpResponse> https_get(const HttpRequest& request, std::string* e
     return response;
 }
 
+} // namespace
+
+bool http_supported() noexcept {
+    return true;
+}
+
+std::optional<HttpResponse> https_get(const HttpRequest& request, std::string* error) {
+    return https_send(request, nullptr, error);
+}
+
+std::optional<HttpResponse> https_post(const HttpRequest& request, std::string_view body, std::string* error) {
+    return https_send(request, &body, error);
+}
+
 #else
 
 bool http_supported() noexcept {
@@ -180,6 +200,11 @@ bool http_supported() noexcept {
 }
 
 std::optional<HttpResponse> https_get(const HttpRequest&, std::string* error) {
+    set_error(error, "no network access on this platform");
+    return std::nullopt;
+}
+
+std::optional<HttpResponse> https_post(const HttpRequest&, std::string_view, std::string* error) {
     set_error(error, "no network access on this platform");
     return std::nullopt;
 }

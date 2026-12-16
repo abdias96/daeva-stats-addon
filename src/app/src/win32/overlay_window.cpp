@@ -21,7 +21,7 @@ namespace aion2::app::win32 {
 
 namespace {
 
-constexpr const wchar_t* kWindowClass = L"Aion2CombatMeterOverlay";
+constexpr const wchar_t* kWindowClass = L"DaevaStatsOverlay";
 constexpr int kMinWidth = 160;
 constexpr int kMinHeight = 90;
 /// The aura overlay's default spot: under the meter overlay's default one.

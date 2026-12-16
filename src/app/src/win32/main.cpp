@@ -1,4 +1,4 @@
-// aion2-combat-meter.exe: the tray icon, the app window, the overlay and the frame
+// daeva-stats.exe: the tray icon, the app window, the overlay and the frame
 // loop. Everything that is not Win32 lives in AppRuntime, draw_app, draw_overlay and
 // the layers under them.
 
@@ -13,6 +13,7 @@
 #include "app/ping_view.hpp"
 #include "app/power_view.hpp"
 #include "app/pvp_view.hpp"
+#include "app/daeva_link.hpp"
 #include "app/updater.hpp"
 #include "capture/file_source.hpp"
 #include "capture/os/connection_finder.hpp"
@@ -130,7 +131,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     }
 
     os::Logger::init(data / "meter.log");
-    os::Logger::info(std::string("AION 2 Combat Meter ") + VERSION_STRING);
+    os::Logger::info(std::string("Daeva Stats ") + VERSION_STRING);
     // After the lock, so the build that left them has exited.
     app::remove_update_leftovers(os::executable_dir());
     // An installed copy updated in place: Windows' app list shows the version it runs.
@@ -161,10 +162,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     // The class emblems, at the size the rows draw them.
     window.set_icon_px(app::kMeterEmblemPx);
     std::string window_error;
-    if (!window.create(app::win32::placement_of(settings.overlay, settings.plugins.combat_meter), L"AION 2 Combat Meter",
+    if (!window.create(app::win32::placement_of(settings.overlay, settings.plugins.combat_meter), L"Daeva Stats",
                        true, window_error)) {
         os::Logger::error(window_error);
-        MessageBoxW(nullptr, os::to_wide(window_error).c_str(), L"AION 2 Combat Meter", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, os::to_wide(window_error).c_str(), L"Daeva Stats", MB_OK | MB_ICONERROR);
         runtime.stop();
         return 1;
     }
@@ -173,14 +174,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     app::win32::OverlayWindow aura_window;
     std::string aura_error;
     const bool have_auras =
-        aura_window.create(app::win32::placement_of(settings.auras, settings.plugins.auras), L"AION 2 Combat Meter Auras",
+        aura_window.create(app::win32::placement_of(settings.auras, settings.plugins.auras), L"Daeva Stats Auras",
                            false, aura_error);
     if (!have_auras) os::Logger::error(aura_error);
     // The Ping plugin's, a third one on the same terms.
     app::win32::OverlayWindow ping_window;
     std::string ping_error;
     const bool have_ping =
-        ping_window.create(app::win32::placement_of(settings.ping, settings.plugins.ping), L"AION 2 Combat Meter Ping",
+        ping_window.create(app::win32::placement_of(settings.ping, settings.plugins.ping), L"Daeva Stats Ping",
                            false, ping_error);
     if (!have_ping) os::Logger::error(ping_error);
     // The Combat Power plugin's, a fourth.
@@ -188,14 +189,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     std::string power_error;
     const bool have_power =
         power_window.create(app::win32::placement_of(settings.power, settings.plugins.combat_power),
-                            L"AION 2 Combat Meter Combat Power", false, power_error);
+                            L"Daeva Stats Combat Power", false, power_error);
     if (!have_power) os::Logger::error(power_error);
     // The PvP plugin's, a fifth, its atlas holding the class emblems at its rows' size.
     app::win32::OverlayWindow pvp_window;
     pvp_window.set_icon_px(app::kPvpEmblemPx);
     std::string pvp_error;
     const bool have_pvp =
-        pvp_window.create(app::win32::placement_of(settings.pvp, settings.plugins.pvp), L"AION 2 Combat Meter PvP",
+        pvp_window.create(app::win32::placement_of(settings.pvp, settings.plugins.pvp), L"Daeva Stats PvP",
                           false, pvp_error);
     if (!have_pvp) os::Logger::error(pvp_error);
     // The app window is a convenience: without it the overlay and the tray still work.
@@ -322,7 +323,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     tray.create(app::win32::OverlayWindow::kIconResource, instance.activation_message_id());
     tray.set_menu_builder([&] {
         std::vector<os::TrayMenuItem> items;
-        items.push_back({kOpenApp, "Open AION 2 Combat Meter", false, have_app});
+        items.push_back({kOpenApp, "Open Daeva Stats", false, have_app});
         items.push_back({0, "", false, true, true});
         items.push_back({kShowHide, settings.overlay.visible ? "Hide overlay\tCtrl+Alt+H" : "Show overlay\tCtrl+Alt+H"});
         items.push_back({kLock, "Lock (click-through)\tCtrl+Alt+L", settings.overlay.locked});
@@ -375,11 +376,16 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             default: break;
         }
     });
-    if (!capturing) notify("AION 2 Combat Meter", capture_error);
-    if (cl.updated) notify("AION 2 Combat Meter", std::string("Updated to version ") + VERSION_STRING + ".");
+    if (!capturing) notify("Daeva Stats", capture_error);
+    if (cl.updated) notify("Daeva Stats", std::string("Updated to version ") + VERSION_STRING + ".");
 
-    app::Updater updater(os::executable_dir());
-    app::UpdateNotifier update_notifier;
+    // A recording played back is someone's past, maybe not this player's: never uploaded.
+    std::optional<app::DaevaLink> daeva;
+    if (!cl.replay && os::http_supported()) {
+        daeva.emplace();
+        daeva->configure(settings.daeva, capture::wall_clock_now());
+        daeva->start();
+    }
 
     app::AppViewState app_view;
     // The overlay's hide conditions: when a fight was last seen live, and the game's
@@ -408,21 +414,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         if (!running) break;
         const auto frame_start = Clock::now();
 
-        updater.tick(frame_start, os::http_supported() && settings.window.check_for_updates);
-        const app::UpdateStatus update = updater.status();
-        if (update.state == app::UpdateState::Available && update.release) {
-            if (const auto notice = update_notifier.update(update.release->version)) {
-                notify(notice->title, notice->message);
-            }
-        }
-        if (update.state == app::UpdateState::Ready && updater.apply_staged()) {
-            const std::filesystem::path exe = updater.install_dir() / app::UPDATE_EXE_NAME;
-            if (os::launch_detached(exe, {std::string(app::RELAUNCH_ARG)})) {
-                os::Logger::info("restarting into the update");
-                break;
-            }
-            os::Logger::warn("cannot start the updated meter; restart it to finish updating");
-        }
+        if (daeva) daeva->configure(settings.daeva, capture::wall_clock_now());
 
         const bool show_app = have_app && app_window.visible();
         // The revision before the list: a save in between then shows next frame
@@ -434,6 +426,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             }
         }
         const auto snapshot = runtime.snapshot();
+        if (daeva && snapshot != nullptr) {
+            daeva->observe(snapshot->local_name, snapshot->pvp.feed, capture::wall_clock_now());
+        }
 
         if (show_app) {
             app::AppFrameInput input;
@@ -448,7 +443,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             input.start_with_windows = start_with_windows;
             input.data_dir = data_utf8;
             input.log_path = log_utf8;
-            input.update = update;
+            if (daeva) input.daeva = daeva->status();
             const app::AppActions actions = app_window.render(input, app_view);
 
             if (actions.overlay_changed) apply_overlay();
@@ -503,9 +498,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             }
             if (actions.reset_pvp) runtime.request_pvp_reset();
             open_target(actions.open);
-            if (actions.check_updates) updater.check_now();
-            if (actions.install_update) updater.install();
-            if (actions.open_release_notes && update.release) os::open_url(update.release->page_url);
+            if (actions.check_daeva && daeva) {
+                daeva->configure(settings.daeva, capture::wall_clock_now());
+                daeva->check_now();
+            }
+            if (actions.open_daeva_account) os::open_url(std::string(app::DAEVA_ACCOUNT_URL));
             if (!actions.load_file.empty()) {
                 app_view.selected_file = actions.load_file;
                 app_view.selected_fight = runtime.load_fight(actions.load_file);
@@ -664,7 +661,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 settings.pvp.hide_when_game_unfocused) {
                 game_pids = capture::game_process_ids(settings.capture.game_process);
             }
-            std::string tip = "AION 2 Combat Meter";
+            std::string tip = "Daeva Stats";
             const std::string status = runtime.source_status();
             if (!status.empty()) tip += "\n" + status;
             tray.set_tooltip(tip.substr(0, 120));
@@ -683,7 +680,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     }
 
     if (settings_dirty) save_now();
-    updater.stop();
+    if (daeva) daeva->stop();
     runtime.stop();
     app_window.destroy();
     pvp_window.destroy();

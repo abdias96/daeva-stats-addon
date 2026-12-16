@@ -3,8 +3,10 @@
 #include "common/config/json.hpp"
 #include "common/os/logger.hpp"
 #include "game/map_names.hpp"
+#include "meter/fight_detail.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace aion2::app {
 
@@ -42,6 +44,29 @@ JsonValue record_json(const pvp::PvpRecord& r) {
     return out;
 }
 
+JsonValue fight_json(const DaevaFight& f) {
+    JsonValue out;
+    out["cuando"] = static_cast<int64_t>(f.start_ts / 1000);
+    out["duracion"] = f.duration_s;
+    if (f.map_id != 0) {
+        out["mapa_id"] = f.map_id;
+        if (const std::string_view map = game::map_name(f.map_id); !map.empty()) out["mapa"] = std::string(map);
+    }
+    out["jefe_id"] = f.boss_code;
+    if (!f.boss.empty()) out["jefe"] = f.boss;
+    out["muerto"] = f.killed;
+    out["jugadores"] = f.players;
+    out["dps"] = static_cast<int64_t>(f.dps);
+    out["hps"] = static_cast<int64_t>(f.hps);
+    out["cuota"] = f.share;
+    out["muertes"] = f.deaths;
+    if (f.active) out["activo"] = *f.active;
+    if (f.crit) out["critico"] = *f.crit;
+    if (f.back) out["espalda"] = *f.back;
+    if (f.casts_per_minute) out["usos_min"] = *f.casts_per_minute;
+    return out;
+}
+
 std::optional<JsonValue> body_json(const os::HttpResponse& response) {
     return JsonValue::parse(std::string_view(reinterpret_cast<const char*>(response.body.data()), response.body.size()));
 }
@@ -62,6 +87,50 @@ std::string daeva_pvp_json(std::string_view character, std::span<const pvp::PvpR
     JsonValue root;
     root["personaje"] = std::string(character);
     root["registros"] = JsonValue(std::move(list));
+    return root.stringify_compact();
+}
+
+std::optional<DaevaFight> daeva_fight(const meter::FightSummary& fight) {
+    if (fight.live || !fight.boss.is_boss || fight.boss.npc_code == 0 || !fight.quality.clean()) return std::nullopt;
+    if (!(fight.duration_s >= DaevaLink::kMinFight && fight.duration_s <= DaevaLink::kMaxFight)) return std::nullopt;
+    const auto me = std::find_if(fight.combatants.begin(), fight.combatants.end(),
+                                 [](const meter::CombatantTotals& c) { return c.is_local; });
+    if (me == fight.combatants.end()) return std::nullopt;
+
+    const auto whole = [](double v) { return v > 0.0 ? static_cast<uint64_t>(std::llround(v)) : uint64_t{0}; };
+    DaevaFight out;
+    out.start_ts = fight.start_ts;
+    out.duration_s = static_cast<uint32_t>(whole(fight.duration_s));
+    out.map_id = fight.map_id;
+    out.boss_code = fight.boss.npc_code;
+    out.boss = fight.boss.label;
+    out.killed = fight.boss.killed;
+    out.players = static_cast<uint32_t>(std::min<size_t>(fight.combatants.size(), 200));
+    out.dps = whole(me->dps);
+    out.hps = whole(me->hps);
+    out.share = std::clamp(me->share, 0.0, 1.0);
+    if (me->hits.hits > 0) {
+        out.active = me->active_share(fight.duration_s);
+        out.crit = me->crit_rate();
+        out.back = me->back_rate();
+    }
+    if (fight.has_casts) out.casts_per_minute = std::min(me->casts_per_minute(fight.duration_s), 1000.0);
+    if (fight.detail) {
+        const auto& deaths = fight.detail->deaths;
+        out.deaths = static_cast<uint32_t>(std::min<std::ptrdiff_t>(
+            std::count_if(deaths.begin(), deaths.end(),
+                          [&](const meter::DeathRecord& d) { return d.player == me->id; }), 99));
+    }
+    return out;
+}
+
+std::string daeva_fights_json(std::string_view character, std::span<const DaevaFight> fights) {
+    JsonValue::ArrayType list;
+    list.reserve(fights.size());
+    for (const DaevaFight& f : fights) list.push_back(fight_json(f));
+    JsonValue root;
+    root["personaje"] = std::string(character);
+    root["peleas"] = JsonValue(std::move(list));
     return root.stringify_compact();
 }
 
@@ -96,6 +165,8 @@ void DaevaLink::configure(const DaevaSettings& settings, Micros now) {
         const std::lock_guard lock(m_mutex);
         if (settings == m_settings) return;
         const bool was_active = active();
+        const bool had_pvp = pvp_on();
+        const bool had_fights = fights_on();
         const bool new_code = settings.code != m_settings.code;
         m_settings = settings;
         ++m_generation;
@@ -103,18 +174,27 @@ void DaevaLink::configure(const DaevaSettings& settings, Micros now) {
             // Another code may be another account: nothing taken for one goes to the other.
             m_queue.clear();
             m_settling.clear();
+            m_fights.clear();
             m_unlinked.clear();
             m_status = {};
             m_bad_code = false;
         }
-        if (!active()) {
+        if (!pvp_on()) {
             m_queue.clear();
             m_settling.clear();
+        } else if (!had_pvp || new_code) {
+            m_since = now;
+        }
+        if (!fights_on()) {
+            m_fights.clear();
+        } else if (!had_fights || new_code) {
+            m_fights_since = now;
+        }
+        if (!active()) {
             m_unlinked.clear();
             m_check = false;
             m_status.checking = false;
         } else if (!was_active || new_code) {
-            m_since = now;
             m_check = true;
         }
         m_status.error.clear();
@@ -128,7 +208,7 @@ void DaevaLink::observe(std::string_view character, std::span<const pvp::PvpReco
     bool queued = false;
     {
         const std::lock_guard lock(m_mutex);
-        if (!active()) return;
+        if (!pvp_on()) return;
         std::set<Key> in_feed;
         for (const pvp::PvpRecord& r : feed) {
             const Key key{r.ts, r.kind};
@@ -158,6 +238,35 @@ void DaevaLink::observe(std::string_view character, std::span<const pvp::PvpReco
     if (queued) m_wake.notify_all();
 }
 
+std::vector<std::string> DaevaLink::new_fights(std::span<const meter::HistoryEntry> history) {
+    std::vector<std::string> files;
+    const std::lock_guard lock(m_mutex);
+    if (!fights_on()) return files;
+    std::set<Micros> listed;
+    for (const meter::HistoryEntry& e : history) {
+        listed.insert(e.start_ts);
+        if (e.is_boss && e.start_ts >= m_fights_since && !m_seen_fights.contains(e.start_ts)) files.push_back(e.file);
+    }
+    m_seen_fights = std::move(listed);
+    return files;
+}
+
+void DaevaLink::add_fight(std::string_view character, const meter::FightSummary& fight) {
+    auto summary = daeva_fight(fight);
+    if (!summary) return;
+    for (const meter::CombatantTotals& c : fight.combatants) {
+        if (c.is_local && !c.name.empty()) character = c.name;
+    }
+    if (character.empty()) return;
+    {
+        const std::lock_guard lock(m_mutex);
+        if (!fights_on() || fight.start_ts < m_fights_since) return;
+        m_fights.push_back(FightEntry{std::string(character), std::move(*summary)});
+        while (m_fights.size() > kMaxWaiting) m_fights.pop_front();
+    }
+    m_wake.notify_all();
+}
+
 void DaevaLink::check_now() {
     {
         const std::lock_guard lock(m_mutex);
@@ -172,11 +281,11 @@ DaevaStatus DaevaLink::status() const {
     const std::lock_guard lock(m_mutex);
     DaevaStatus s = m_status;
     s.checking = s.checking || (m_check && s.error.empty());
-    s.waiting = m_queue.size() + m_settling.size();
-    s.unlinked = static_cast<size_t>(std::count_if(m_queue.begin(), m_queue.end(), [this](const Entry& e) {
-        return m_unlinked.contains(e.character);
-    }));
-    if (!m_settings.enabled) s.state = DaevaState::Off;
+    s.waiting = m_queue.size() + m_settling.size() + m_fights.size();
+    const auto held = [this](const auto& e) { return m_unlinked.contains(e.character); };
+    s.unlinked = static_cast<size_t>(std::count_if(m_queue.begin(), m_queue.end(), held) +
+                                     std::count_if(m_fights.begin(), m_fights.end(), held));
+    if (!m_settings.enabled && !m_settings.fights) s.state = DaevaState::Off;
     else if (m_settings.code.empty()) s.state = DaevaState::NoCode;
     else if (m_bad_code) s.state = DaevaState::BadCode;
     else if (!m_status.error.empty()) s.state = DaevaState::Retrying;
@@ -234,6 +343,7 @@ bool DaevaLink::pump(Clock::time_point now) {
     uint64_t generation = 0;
     std::string character;
     std::vector<pvp::PvpRecord> batch;
+    std::vector<DaevaFight> fights;
     bool checking = false;
     {
         const std::lock_guard lock(m_mutex);
@@ -247,13 +357,17 @@ bool DaevaLink::pump(Clock::time_point now) {
         } else {
             if (!active() || m_bad_code) return false;
             // One character a request, and those not on the account left out for now.
-            for (const Entry& e : m_queue) {
-                if (batch.size() == kMaxBatch) break;
-                if (const auto it = m_unlinked.find(e.character); it != m_unlinked.end() && now < it->second) continue;
-                if (character.empty()) character = e.character;
-                if (e.character == character) batch.push_back(e.record);
-            }
-            if (batch.empty()) return false;
+            const auto take = [&](const auto& queue, auto member, auto& into) {
+                for (const auto& e : queue) {
+                    if (into.size() == kMaxBatch) break;
+                    if (const auto it = m_unlinked.find(e.character); it != m_unlinked.end() && now < it->second) continue;
+                    if (character.empty()) character = e.character;
+                    if (e.character == character) into.push_back(e.*member);
+                }
+            };
+            take(m_queue, &Entry::record, batch);
+            if (batch.empty()) take(m_fights, &FightEntry::fight, fights);
+            if (batch.empty() && fights.empty()) return false;
         }
     }
     if (checking) {
@@ -261,10 +375,13 @@ bool DaevaLink::pump(Clock::time_point now) {
         return true;
     }
 
-    os::HttpRequest post = request(DAEVA_PVP_URL, code);
+    const bool pvp = !batch.empty();
+    const size_t count = pvp ? batch.size() : fights.size();
+    const std::string what = std::to_string(count) + (pvp ? " PvP records" : " boss fights");
+    os::HttpRequest post = request(pvp ? DAEVA_PVP_URL : DAEVA_FIGHTS_URL, code);
     post.headers.emplace_back("Content-Type", "application/json");
     std::string error;
-    const auto response = m_post(post, daeva_pvp_json(character, batch), &error);
+    const auto response = m_post(post, pvp ? daeva_pvp_json(character, batch) : daeva_fights_json(character, fights), &error);
 
     const std::lock_guard lock(m_mutex);
     if (generation != m_generation) return true;
@@ -276,15 +393,18 @@ bool DaevaLink::pump(Clock::time_point now) {
         std::erase_if(m_queue, [&](const Entry& e) {
             return e.character == character && std::find(batch.begin(), batch.end(), e.record) != batch.end();
         });
+        std::erase_if(m_fights, [&](const FightEntry& e) {
+            return e.character == character && std::find(fights.begin(), fights.end(), e.fight) != fights.end();
+        });
     };
     switch (response->status) {
         case 200:
             drop_batch();
             m_unlinked.erase(character);
-            m_status.sent += batch.size();
+            m_status.sent += count;
             m_status.error.clear();
             m_backoff = {};
-            os::Logger::info("daeva stats: " + std::to_string(batch.size()) + " PvP records uploaded");
+            os::Logger::info("daeva stats: " + what + " uploaded");
             break;
         case 401:
             m_bad_code = true;
@@ -298,8 +418,7 @@ bool DaevaLink::pump(Clock::time_point now) {
         case 413:
             // The site will never take these; trying again would hold up the rest.
             drop_batch();
-            os::Logger::warn("daeva stats: the site refused " + std::to_string(batch.size()) + " PvP records (" +
-                             std::to_string(response->status) + ")");
+            os::Logger::warn("daeva stats: the site refused " + what + " (" + std::to_string(response->status) + ")");
             break;
         default:
             failed(now, "the site answered " + std::to_string(response->status));
@@ -312,8 +431,10 @@ void DaevaLink::run() {
     for (;;) {
         // Taken before the last round, so what stop() queued is still sent.
         const bool last = m_stopping;
+        // On closing, a request for the PvP and one for the fights, no more.
+        int left = 2;
         while (pump(Clock::now())) {
-            if (m_stopping) break;
+            if (m_stopping && --left <= 0) break;
         }
         if (last) return;
         std::unique_lock lock(m_mutex);

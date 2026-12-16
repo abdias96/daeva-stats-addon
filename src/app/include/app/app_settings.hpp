@@ -283,6 +283,9 @@ struct DaevaSettings {
     bool enabled{false};
     /// The code their account page gives out, "ds_..."; empty for none.
     std::string code;
+    /// Upload a summary of the local player's boss fights. A switch of its own, off
+    /// until the player turns it on: whoever turned on the PvP did not agree to this.
+    bool fights{false};
 
     bool operator==(const DaevaSettings&) const = default;
 };

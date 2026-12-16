@@ -35,9 +35,10 @@ The meter **reads** the game's network traffic and **draws its own window**. It 
 - sends anything: no packets (`pcap_sendpacket`, `pcap_inject`, WinDivert), no input
   (`SendInput`, `keybd_event`, `mouse_event`, `PostThreadMessage` to the game);
 - talks to any server but daevastats.com, and to it only for the link the player turns
-  on (`DaevaLink`, Settings → Daeva Stats), off by default: their own PvP records, with
-  the opponent's class, level, combat power and rank, never their name, server or
-  legion. Nothing reaches the game or its servers, and there is no telemetry. A
+  on (`DaevaLink`, Settings → Daeva Stats), off by default and
+  with a switch for each: their own PvP records, with the opponent's class, level,
+  combat power and rank, never their name, server or legion; and a summary of their
+  own boss fights (`DaevaFight`), which has no room for another player's figures. Nothing reaches the game or its servers, and there is no telemetry. A
   recording played back (`--replay`) uploads nothing. Upstream's self-update is kept
   in the tree but not wired up: its releases are not ours.
 

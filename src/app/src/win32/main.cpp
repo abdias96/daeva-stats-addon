@@ -397,6 +397,20 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     const std::string log_utf8 = os::to_utf8(os::Logger::log_file_path());
     std::vector<meter::HistoryEntry> history;
     uint64_t history_revision = 0;
+    // The fights saved since last asked go to the Daeva Stats link, window open or not.
+    uint64_t linked_revision = 0;
+    const auto link_fights = [&] {
+        const uint64_t revision = runtime.history_revision();
+        if (!daeva || revision == linked_revision) return;
+        linked_revision = revision;
+        if (!settings.daeva.fights || settings.daeva.code.empty()) return;
+        const auto latest = runtime.snapshot();
+        for (const std::string& file : daeva->new_fights(runtime.history())) {
+            if (const auto fight = runtime.load_fight(file)) {
+                daeva->add_fight(latest ? std::string_view(latest->local_name) : std::string_view(), *fight);
+            }
+        }
+    };
     bool was_recording = false;
     auto last_housekeeping = Clock::now();
     // When the snapshot on view arrived: the aura bars count down from it.
@@ -429,6 +443,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         if (daeva && snapshot != nullptr) {
             daeva->observe(snapshot->local_name, snapshot->pvp.feed, capture::wall_clock_now());
         }
+        link_fights();
 
         if (show_app) {
             app::AppFrameInput input;
@@ -680,8 +695,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     }
 
     if (settings_dirty) save_now();
-    if (daeva) daeva->stop();
+    // The engine first: it saves the fight it was in, and that one goes too.
     runtime.stop();
+    link_fights();
+    if (daeva) daeva->stop();
     app_window.destroy();
     pvp_window.destroy();
     power_window.destroy();

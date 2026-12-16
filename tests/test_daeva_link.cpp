@@ -2,8 +2,10 @@
 #include "app/app_settings.hpp"
 #include "app/daeva_link.hpp"
 #include "common/config/json.hpp"
+#include "meter/fight_detail.hpp"
 
 #include <chrono>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -60,6 +62,52 @@ struct Site {
         };
     }
 };
+
+meter::FightSummary boss_fight(Micros start) {
+    meter::FightSummary f;
+    f.map_id = 600021;
+    f.start_ts = start;
+    f.duration_s = 120.4;
+    f.boss.id = 9;
+    f.boss.npc_code = 2'301'234;
+    f.boss.label = "Kromede";
+    f.boss.is_boss = true;
+    f.boss.killed = true;
+    f.has_casts = true;
+    meter::CombatantTotals me;
+    me.id = 1;
+    me.name = "Daeva";
+    me.is_local = true;
+    me.dps = 90000.6;
+    me.share = 0.25;
+    me.active_s = 60.2;
+    me.casts = 100;
+    me.hits.hits = 200;
+    me.hits.crits = 80;
+    me.hits.back = 100;
+    meter::CombatantTotals other = me;
+    other.id = 2;
+    other.name = "Secretname";
+    other.is_local = false;
+    other.dps = 777777;
+    f.combatants = {other, me};
+    auto detail = std::make_shared<meter::FightDetail>();
+    detail->deaths.resize(3);
+    detail->deaths[0].player = 1;
+    detail->deaths[1].player = 2;
+    detail->deaths[1].name = "Secretname";
+    detail->deaths[2].player = 2;
+    f.detail = std::move(detail);
+    return f;
+}
+
+meter::HistoryEntry saved(Micros start, bool is_boss = true) {
+    meter::HistoryEntry e;
+    e.file = std::to_string(start) + ".json";
+    e.start_ts = start;
+    e.is_boss = is_boss;
+    return e;
+}
 
 const DaevaLink::Clock::time_point kStart{1h};
 
@@ -242,8 +290,97 @@ TEST_CASE(DaevaLink, TheWorkerSendsWhatIsLeftOnClosing) {
 TEST_CASE(DaevaLink, SettingsKeepTheCodeAndDropABrokenOne) {
     AppSettings s;
     TEST_ASSERT_FALSE(s.daeva.enabled);
-    s.daeva = {true, kCode};
+    TEST_ASSERT_FALSE(s.daeva.fights);
+    s.daeva = {true, kCode, true};
     TEST_ASSERT(settings_from_json(settings_to_json(s)).daeva == s.daeva);
     s.daeva.code = "ds_short";
     TEST_ASSERT(settings_from_json(settings_to_json(s)).daeva.code.empty());
+}
+
+TEST_CASE(DaevaLink, AFightSaysOnlyWhatTheLocalPlayerDid) {
+    const auto fight = daeva_fight(boss_fight(kNow));
+    TEST_ASSERT_TRUE(fight.has_value());
+    const std::string json = daeva_fights_json("Daeva", std::vector{*fight});
+    TEST_ASSERT(json.find("Secret") == std::string::npos);
+    TEST_ASSERT(json.find("777777") == std::string::npos);
+    const auto parsed = config::JsonValue::parse(json);
+    TEST_ASSERT_TRUE(parsed.has_value());
+    TEST_ASSERT_EQ((*parsed)["personaje"].as_string(), std::string("Daeva"));
+    const config::JsonValue& f = (*parsed)["peleas"].as_array()[0];
+    TEST_ASSERT(json.find("\"cuando\":1797000000000") != std::string::npos);
+    TEST_ASSERT_EQ(f["duracion"].as_int(), 120);
+    TEST_ASSERT_EQ(f["jefe_id"].as_int(), 2301234);
+    TEST_ASSERT_EQ(f["jefe"].as_string(), std::string("Kromede"));
+    TEST_ASSERT_TRUE(f["muerto"].as_bool(false));
+    TEST_ASSERT_EQ(f["jugadores"].as_int(), 2);
+    TEST_ASSERT_EQ(f["dps"].as_int(), 90001);
+    TEST_ASSERT_EQ(f["muertes"].as_int(), 1);
+    TEST_ASSERT(json.find("\"activo\":0.5") != std::string::npos);
+    TEST_ASSERT(json.find("\"critico\":0.4") != std::string::npos);
+}
+
+TEST_CASE(DaevaLink, LeavesOutFightsThatWouldNotCompare) {
+    const auto refused = [](auto change) {
+        meter::FightSummary f = boss_fight(kNow);
+        change(f);
+        return !daeva_fight(f).has_value();
+    };
+    TEST_ASSERT_TRUE(refused([](auto& f) { f.boss.is_boss = false; }));
+    TEST_ASSERT_TRUE(refused([](auto& f) { f.boss.npc_code = 0; }));
+    TEST_ASSERT_TRUE(refused([](auto& f) { f.duration_s = 19.9; }));
+    TEST_ASSERT_TRUE(refused([](auto& f) { f.duration_s = 7201.0; }));
+    TEST_ASSERT_TRUE(refused([](auto& f) { f.quality.gap_bytes = 1; }));
+    TEST_ASSERT_TRUE(refused([](auto& f) { f.combatants.pop_back(); }));
+    meter::FightSummary healer = boss_fight(kNow);
+    healer.combatants[1].hits = {};
+    healer.has_casts = false;
+    const auto f = daeva_fight(healer);
+    TEST_ASSERT_TRUE(f.has_value());
+    TEST_ASSERT_FALSE(f->active.has_value());
+    TEST_ASSERT_FALSE(f->casts_per_minute.has_value());
+}
+
+TEST_CASE(DaevaLink, FightsHaveASwitchOfTheirOwn) {
+    Site site;
+    DaevaLink link(site.get(), site.post());
+    link_up(link); // The PvP alone.
+    const std::vector list{saved(kNow + 1)};
+    TEST_ASSERT(link.new_fights(list).empty());
+    link.add_fight("Daeva", boss_fight(kNow + 1));
+    TEST_ASSERT_FALSE(link.pump(kStart));
+
+    // The fights alone: the PvP stays home, and so do the fights from before.
+    link.configure({false, kCode, true}, kNow + 10);
+    link.observe("Daeva", std::vector{record(kNow + 20)}, kNow + 10'000'000);
+    TEST_ASSERT(link.status().state == DaevaState::Ready);
+    TEST_ASSERT(link.new_fights(list).empty());
+    link.add_fight("Daeva", boss_fight(kNow + 1));
+    TEST_ASSERT_EQ(link.status().waiting, size_t{0});
+    const std::vector later{saved(kNow + 1), saved(kNow + 20, false), saved(kNow + 30)};
+    const auto files = link.new_fights(later);
+    TEST_ASSERT_EQ(files.size(), size_t{1});
+    TEST_ASSERT_EQ(files[0], later[2].file);
+    TEST_ASSERT(link.new_fights(later).empty());
+    link.add_fight("", boss_fight(kNow + 30));
+    TEST_ASSERT_TRUE(link.pump(kStart));
+    TEST_ASSERT_FALSE(link.pump(kStart));
+    TEST_ASSERT_EQ(site.posts.size(), size_t{1});
+    TEST_ASSERT_EQ(site.requests.back().url, std::string(DAEVA_FIGHTS_URL));
+    TEST_ASSERT_EQ(link.status().sent, size_t{1});
+
+    link.add_fight("Daeva", boss_fight(kNow + 40));
+    link.configure({true, kCode, false}, kNow + 50);
+    TEST_ASSERT_EQ(link.status().waiting, size_t{0});
+}
+
+TEST_CASE(DaevaLink, TheWorkerSendsBothKindsOnClosing) {
+    Site site;
+    DaevaLink link(site.get(), site.post());
+    link.configure({true, kCode, true}, kNow);
+    TEST_ASSERT_TRUE(link.pump(kStart));
+    link.observe("Daeva", std::vector{record(kNow)}, kNow + 1000);
+    link.add_fight("Daeva", boss_fight(kNow + 1));
+    link.start();
+    link.stop();
+    TEST_ASSERT_EQ(site.posts.size(), size_t{2});
 }

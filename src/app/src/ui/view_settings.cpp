@@ -102,7 +102,10 @@ void daeva_status_line(const AppFrameInput& in, const DaevaStatus& status) {
         text_colored_u32(colors::TextDim, "Paste the code from your account to link it.");
     }
     if (in.settings->daeva.enabled && !in.settings->plugins.pvp) {
-        text_colored_u32(colors::WarningLight, "The PvP plugin is off, so there is nothing to upload. Turn it on in its page.");
+        text_colored_u32(colors::WarningLight, "The PvP plugin is off, so there are no kills or deaths to upload. Turn it on in its page.");
+    }
+    if (in.settings->daeva.fights && !in.settings->plugins.combat_meter) {
+        text_colored_u32(colors::WarningLight, "The Combat Meter is off, so no fights are saved to upload. Turn it on in its page.");
     }
     if (status.sent > 0 || status.waiting > 0) {
         text_colored_u32(colors::TextDim, "%zu uploaded this session, %zu waiting", status.sent, status.waiting);
@@ -121,6 +124,10 @@ void daeva_card(const AppFrameInput& in, AppActions& out) {
                    "Your kills, deaths and assists, to your profile. Of the other player: only class, level, "
                    "combat power and rank.",
                    &d.enabled, out);
+    setting_switch("Upload my boss fights",
+                   "Your own DPS, HPS, share of the damage, activity, crits, back hits, casts and deaths against each "
+                   "boss. They become goals on your profile, and only you see them. Nothing about the other players.",
+                   &d.fights, out);
 
     begin_setting_row("Account code", "Create it in your account at daevastats.com.");
     // Typed here, and handed on only once it is whole: a half-typed code is never sent.

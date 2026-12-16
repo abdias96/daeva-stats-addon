@@ -214,6 +214,7 @@ config::JsonValue settings_to_json(const AppSettings& s) {
     config::JsonValue daeva;
     daeva["enabled"] = s.daeva.enabled;
     daeva["code"] = s.daeva.code;
+    daeva["fights"] = s.daeva.fights;
     root[kDaeva] = std::move(daeva);
     write_switches(s.plugins, root);
     return root;
@@ -241,6 +242,7 @@ AppSettings settings_from_json(const config::JsonValue& json) {
     config::read_keys<HistorySettings>(kHistoryKeys, json[kHistory], s.history);
     s.daeva.enabled = json[kDaeva]["enabled"].as_bool(false);
     s.daeva.code = json[kDaeva]["code"].as_string();
+    s.daeva.fights = json[kDaeva]["fights"].as_bool(false);
     sanitize(s);
     return s;
 }

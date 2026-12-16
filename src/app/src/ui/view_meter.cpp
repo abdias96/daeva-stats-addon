@@ -1142,6 +1142,8 @@ void columns_card(const AppFrameInput& in, AppActions& out) {
     }
     ImGui::Dummy(ImVec2(0.0f, m(6.0f)));
     setting_switch("Class colours", "Bars in each player's class colour.", &o.class_bars, out);
+    setting_switch("Boss time left", "On the boss's HP bar: an estimate, from how fast its HP went down lately.",
+                   &o.show_time_left, out);
     const OverlaySettings def{};
     setting_slider("Rows", "Players shown, best first.", &o.max_rows, 1, 24, def.max_rows, "%d", out);
     end_settings_card();

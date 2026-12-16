@@ -5,6 +5,7 @@
 #include "common/config/json_file.hpp"
 
 #include <algorithm>
+#include <array>
 #include <string>
 #include <utility>
 
@@ -22,6 +23,10 @@ constexpr const char* kPvp = aion2::plugins::PVP.config_section;
 constexpr const char* kMeter = aion2::plugins::COMBAT_METER.config_section;
 constexpr const char* kHistory = "history";
 constexpr const char* kDaeva = "daeva_stats";
+constexpr const char* kEvents = "events";
+
+/// Each event's own switch, by GameEvent.
+constexpr std::array<const char*, kGameEventCount> kEventKeys{"rift", "argo", "siege", "executors", "shugo"};
 
 /// An executable name: letters, digits, dot, dash, underscore and space only, so a
 /// hand-edited value can only ever name a process, never a path.
@@ -115,6 +120,7 @@ void sanitize(AppSettings& s) {
     s.capture.server_port = std::clamp(s.capture.server_port, 1, 65535);
     if (!plausible_exe_name(s.capture.game_process)) s.capture.game_process = CaptureSettings{}.game_process;
     if (!plausible_daeva_code(s.daeva.code)) s.daeva.code.clear();
+    s.events.lead_min = std::clamp(s.events.lead_min, kMinEventLead, kMaxEventLead);
     s.overlay.background_opacity = std::clamp(s.overlay.background_opacity, 0.0f, 1.0f);
     s.overlay.opacity = std::clamp(s.overlay.opacity, kMinOverlayOpacity, 1.0f);
     s.overlay.scale = std::clamp(s.overlay.scale, 0.6f, 2.5f);
@@ -216,6 +222,13 @@ config::JsonValue settings_to_json(const AppSettings& s) {
     daeva["code"] = s.daeva.code;
     daeva["fights"] = s.daeva.fights;
     root[kDaeva] = std::move(daeva);
+    config::JsonValue events;
+    events["enabled"] = s.events.enabled;
+    events["region"] = std::string(region_info(s.events.region).key);
+    events["lead_min"] = s.events.lead_min;
+    events["on_overlay"] = s.events.on_overlay;
+    for (size_t i = 0; i < kGameEventCount; ++i) events[kEventKeys[i]] = s.events.events[i];
+    root[kEvents] = std::move(events);
     write_switches(s.plugins, root);
     return root;
 }
@@ -243,6 +256,16 @@ AppSettings settings_from_json(const config::JsonValue& json) {
     s.daeva.enabled = json[kDaeva]["enabled"].as_bool(false);
     s.daeva.code = json[kDaeva]["code"].as_string();
     s.daeva.fights = json[kDaeva]["fights"].as_bool(false);
+    const config::JsonValue& events = json[kEvents];
+    s.events.enabled = events["enabled"].as_bool(false);
+    s.events.region = region_from_key(events["region"].as_string());
+    if (events["lead_min"].is_number()) {
+        s.events.lead_min = static_cast<int>(std::clamp(events["lead_min"].as_double(), 0.0, 1000.0));
+    }
+    s.events.on_overlay = events["on_overlay"].as_bool(s.events.on_overlay);
+    for (size_t i = 0; i < kGameEventCount; ++i) {
+        s.events.events[i] = events[kEventKeys[i]].as_bool(s.events.events[i]);
+    }
     sanitize(s);
     return s;
 }

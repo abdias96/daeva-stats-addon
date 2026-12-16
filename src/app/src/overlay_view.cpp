@@ -223,7 +223,7 @@ void draw_rows(const meter::FightSummary& f, const OverlaySettings& s, float sca
 
 /// The target's name and HP bar, and the data-quality warnings. Tooltips only while
 /// the window takes the mouse: once locked, ImGui's mouse position is stale.
-void draw_boss(const meter::FightSummary& f, float scale, bool interactive) {
+void draw_boss(const meter::FightSummary& f, const OverlaySettings& s, float scale, bool interactive) {
     if (!f.boss.present()) return;
     const auto& b = f.boss;
     if (b.is_boss) {
@@ -260,10 +260,23 @@ void draw_boss(const meter::FightSummary& f, float scale, bool interactive) {
             share_w = ImGui::CalcTextSize(share.c_str()).x;
         }
         const float share_x = max.x - 7.0f * scale - share_w;
-        const chrome::BarText covered[] = {{left_x, left_x + ImGui::CalcTextSize(left.c_str()).x},
+        const float left_end = left_x + ImGui::CalcTextSize(left.c_str()).x;
+        // The time left, midway between the two: the first to go where it does not fit.
+        std::string time_left;
+        float time_w = 0.0f;
+        const float gap = 8.0f * scale;
+        if (const auto seconds = s.show_time_left ? boss_time_left(f) : std::nullopt) {
+            time_left = time_left_label(*seconds);
+            time_w = ImGui::CalcTextSize(time_left.c_str()).x;
+            if (left_end + gap + time_w + gap > share_x) time_left.clear();
+        }
+        const float time_x = time_left.empty() ? share_x : (left_end + share_x - time_w) * 0.5f;
+        const chrome::BarText covered[] = {{left_x, left_end},
+                                           {time_x, time_left.empty() ? share_x : time_x + time_w},
                                            {share_x, share_x + share_w}};
         chrome::draw_bar(dl, min, max, fraction, colors::BossHp, scale, chrome::BarStyle{3.0f, 0.90f, true}, covered);
         chrome::shadowed_text(dl, ImVec2(left_x, ty), left, scale);
+        if (!time_left.empty()) chrome::shadowed_text(dl, ImVec2(time_x, ty), time_left, scale);
         {
             const chrome::BoldScope bold;
             chrome::shadowed_text(dl, ImVec2(share_x, ty), share, scale);
@@ -365,7 +378,7 @@ OverlayActions draw_overlay(const OverlayFrameInput& in) {
 
         const float footer_h = ImGui::GetTextLineHeightWithSpacing();
         if (fight != nullptr) {
-            draw_boss(*fight, scale, interactive);
+            draw_boss(*fight, s, scale, interactive);
             if (ImGui::BeginChild("##rows", ImVec2(0.0f, -footer_h), ImGuiChildFlags_None,
                                   ImGuiWindowFlags_NoBackground)) {
                 draw_rows(*fight, s, scale, interactive);
@@ -391,6 +404,11 @@ OverlayActions draw_overlay(const OverlayFrameInput& in) {
             chrome::dot(colors::Live, scale);
             ImGui::SameLine(0.0f, 5.0f * scale);
             ImGui::TextColored(rgba(colors::Live), "REC");
+            ImGui::SameLine();
+        }
+        if (!in.event.empty()) {
+            const std::string event = fit(in.event, ImGui::GetContentRegionAvail().x);
+            ImGui::TextColored(rgba(colors::Warn), "%s", event.c_str());
             ImGui::SameLine();
         }
         ImGui::TextColored(rgba(colors::TextDim), "%s", fit(footer, ImGui::GetContentRegionAvail().x).c_str());

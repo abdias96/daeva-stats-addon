@@ -182,6 +182,7 @@ and saves as you go.
 | `show_share`, `show_crit`, `show_back`, `show_max_hit` | true, true, true, false | Optional columns: share of the damage, crit, back-attack rate, biggest hit (their own, direct). |
 | `show_hits`, `show_perfect`, `show_double`, `show_front`, `show_multi`, `show_block`, `show_heal` | false | More optional columns: hits, perfect and double rates, front-attack rate, multi-hit and blocked rates, healing. |
 | `show_deaths` | true | A skull after the name of each player who died in the fight, with the count from the second; bright while they are down. |
+| `show_time_left` | true | On the boss's HP bar, how long it has left at the rate its HP went down over the last 30 seconds. An estimate: nothing for its first 10 seconds or while its HP holds. |
 | `class_bars` | true | Bars in each player's class colour, the game's own (its party emblems'); off, all in one colour. |
 | `max_rows` | 8 | Players shown, best first, 1 to 24. Your own row is always one of them. |
 | `show_in_combat_only` | false | Show the overlay only during a fight, and for `hide_after_combat_s` after it. Applies only while locked. |

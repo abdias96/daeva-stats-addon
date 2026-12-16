@@ -6,6 +6,7 @@
 #include "game/skill_names.hpp"
 #include "meter/fight_detail.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -125,5 +126,29 @@ RowDeaths row_deaths(const meter::FightSummary& fight, meter::EntityId row_id) {
     }
     return out;
 }
+
+std::optional<double> boss_time_left(const meter::FightSummary& fight) {
+    constexpr size_t kWindowS = 30;
+    constexpr double kMinWindowS = 10.0;
+    constexpr double kMaxLeftS = 3600.0;
+    if (!fight.live || fight.boss.killed || !fight.boss.hp_known || fight.detail == nullptr) return std::nullopt;
+    const meter::BossHpSeries& hp = fight.detail->timeline.boss_hp;
+    if (hp.empty() || fight.duration_s <= 0.0) return std::nullopt;
+    // Each second holds the HP at its end, so second s is (duration - s - 1) old.
+    const auto now_s = static_cast<size_t>(fight.duration_s);
+    const size_t from = std::max<size_t>(hp.first_s, now_s > kWindowS ? now_s - kWindowS : 0);
+    const int then = hp.at(from);
+    const double elapsed = fight.duration_s - static_cast<double>(from) - 1.0;
+    if (then < 0 || elapsed < kMinWindowS) return std::nullopt;
+    const double now = fight.boss.hp_fraction();
+    const double lost = static_cast<double>(then) / 1000.0 - now;
+    // Under a permille is the series' own rounding.
+    if (now <= 0.0 || lost <= 0.001) return std::nullopt;
+    const double left = now * elapsed / lost;
+    if (left > kMaxLeftS) return std::nullopt;
+    return left;
+}
+
+std::string time_left_label(double seconds) { return "~" + common::clock_duration(std::ceil(seconds)) + " left"; }
 
 } // namespace aion2::app

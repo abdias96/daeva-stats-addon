@@ -185,6 +185,8 @@ src/pipeline/    aion2::pipeline   stream_demux (flows -> frames), pipeline (par
                  each plugin switched on)
 src/app/         aion2::app
     app_settings, app_runtime (threads, history, recording), display_format,
+    game_events (the world events' hours on each region's clock, its daylight saving
+    included, and the alerts before them; no ImGui),
     overlay_view (the Combat Meter's overlay), aura_view (the Auras'), ping_view
     (the Ping's), power_view (the Combat Power's) and pvp_view (the PvP's; ImGui,
     behind HAVE_IMGUI),

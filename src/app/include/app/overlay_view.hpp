@@ -23,6 +23,8 @@ struct OverlayFrameInput {
     const pipeline::LiveSnapshot* snapshot{nullptr};
     std::string source_status;
     bool recording{false};
+    /// The event about to start (event_line), over the footer; empty for none.
+    std::string event;
     const OverlaySettings* settings{nullptr};
     /// The settings' scale times the monitor's DPI scale.
     float scale{1.0f};

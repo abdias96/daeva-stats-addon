@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -59,6 +60,13 @@ inline constexpr Rgb Transform{0.75f, 0.52f, 1.00f};
 [[nodiscard]] std::string format_percent(double fraction);
 /// "3.2 s" under a minute, "1:05" from one: how long something lasted.
 [[nodiscard]] std::string format_seconds(double seconds);
+
+/// Seconds a live boss has left at the rate its HP went down over the last half minute;
+/// nothing until there are ten seconds of it, while its HP holds or goes up, and past
+/// an hour. An estimate: a phase that shields the boss, or a burst, moves it.
+[[nodiscard]] std::optional<double> boss_time_left(const meter::FightSummary& fight);
+/// "~1:25 left".
+[[nodiscard]] std::string time_left_label(double seconds);
 
 /// A row the overlay draws: its place in the fight's combatants, and its rank.
 struct ShownRow {

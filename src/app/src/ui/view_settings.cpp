@@ -4,6 +4,7 @@
 #include "app/ui/icons.hpp"
 #include "app/ui/page.hpp"
 #include "app/ui/widgets.hpp"
+#include "common/time_format.hpp"
 
 #ifdef HAVE_IMGUI
 #include <algorithm>
@@ -11,6 +12,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 #endif
 
 namespace aion2::app::ui {
@@ -161,6 +163,51 @@ void daeva_card(const AppFrameInput& in, AppActions& out) {
     end_settings_card();
 }
 
+void events_card(const AppFrameInput& in, AppActions& out) {
+    begin_settings_card("##set_events", ICON_TIMER, "EVENT ALERTS", colors::Warning);
+    EventSettings& e = in.settings->events;
+    setting_switch("Alert me before events", "A Windows notification before each event below starts.", &e.enabled, out);
+    ImGui::BeginDisabled(!e.enabled);
+
+    begin_setting_row("Region", "Where your server is: events run on its clock.");
+    const auto region_label = [](const RegionInfo& r) {
+        return std::string(r.name) + (r.confirmed ? "" : " (hours not confirmed)");
+    };
+    if (ImGui::BeginCombo("##event_region", region_label(region_info(e.region)).c_str())) {
+        for (const RegionInfo& r : kRegions) {
+            if (ImGui::Selectable(region_label(r).c_str(), r.region == e.region)) {
+                e.region = r.region;
+                out.settings_changed = true;
+                out.save_settings = true;
+            }
+        }
+        ImGui::EndCombo();
+    }
+    end_setting_row();
+    const EventSettings def{};
+    setting_slider("Time ahead", "How long before the start.", &e.lead_min, kMinEventLead, kMaxEventLead, def.lead_min,
+                   "%d min", out);
+    setting_switch("On the overlay too", "At the foot of the Combat Meter's overlay.", &e.on_overlay, out);
+    for (const GameEvent event : kGameEvents) {
+        setting_switch(event_name(event), event_schedule(event), &e.events[static_cast<size_t>(event)], out);
+    }
+    ImGui::EndDisabled();
+
+    ImGui::PushTextWrapPos(0.0f);
+    if (e.enabled && !in.settings->window.notifications) {
+        text_colored_u32(colors::WarningLight, "Notifications are off under Window, so no alert will show.");
+    }
+    if (e.enabled) {
+        const std::vector<UpcomingEvent> next = upcoming_events(e, in.now);
+        if (!next.empty()) {
+            text_colored_u32(colors::SuccessLight, "Next: %s, at %s your time.", event_name(next.front().event),
+                             common::local_clock(next.front().start).c_str());
+        }
+    }
+    ImGui::PopTextWrapPos();
+    end_settings_card();
+}
+
 void update_status_line(const UpdateStatus& status) {
     const std::string next = status.release ? status.release->version.to_string() : std::string();
     ImGui::PushTextWrapPos(0.0f);
@@ -285,6 +332,7 @@ void render_settings_page(const AppFrameInput& in, AppViewState&, AppActions& ou
     if (in.settings == nullptr) return;
     const SettingsSection sections[] = {
         {[&] { daeva_card(in, out); }},
+        {[&] { events_card(in, out); }},
         {[&] { window_card(in, out); }},
         {[&] { capture_card(in, out); }},
         {[&] { hotkeys_card(); }},

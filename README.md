@@ -196,6 +196,18 @@ Settings are stored in `%APPDATA%\aion2-combat-meter\config.json` and generated 
 
 *(Note: "Start with Windows" is managed directly through Windows' User Run registry key rather than `config.json`)*.
 
+### Event Alerts (`events`)
+
+Worked out from the clock alone: nothing is read from the game or asked of a server.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | A tray notification before each event switched on below. Needs `app.notifications`. |
+| `region` | `nae` | Your server's region, whose clock events run on: `nae`, `naw`, `eu`, `la` or `as`. The hours of the last two are not confirmed. |
+| `lead_min` | `10` | Minutes ahead, 1 to 60. |
+| `on_overlay` | `true` | Show the event about to start at the foot of the Combat Meter's overlay too. |
+| `rift`, `argo`, `siege`, `executors`, `shugo` | `true`, `true`, `true`, `true`, `false` | Space-time Rift; Argo, the Spirit King; Artifact Siege; the Argo, Kaira and Tamasa executors; the hourly Shugo Festival sign-up. |
+
 ### Capture Settings (`capture`)
 
 | Key | Default | Meaning |

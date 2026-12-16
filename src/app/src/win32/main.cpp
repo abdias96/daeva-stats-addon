@@ -413,6 +413,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     };
     bool was_recording = false;
     auto last_housekeeping = Clock::now();
+    app::EventAlerts event_alerts;
     // When the snapshot on view arrived: the aura bars count down from it.
     const pipeline::LiveSnapshot* aura_snapshot = nullptr;
     auto aura_snapshot_at = Clock::now();
@@ -444,6 +445,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             daeva->observe(snapshot->local_name, snapshot->pvp.feed, capture::wall_clock_now());
         }
         link_fights();
+        for (const app::UpcomingEvent& e : event_alerts.due(settings.events, capture::wall_clock_now())) {
+            notify(app::event_name(e.event), "Starts at " + common::local_clock(e.start) + ", your time.");
+        }
 
         if (show_app) {
             app::AppFrameInput input;
@@ -550,6 +554,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             input.source_status = runtime.source_status();
             input.recording = runtime.recording();
             input.settings = &settings.overlay;
+            input.event = app::event_line(settings.events, capture::wall_clock_now());
             const app::OverlayActions actions =
                 window.render(settings.overlay.scale, settings.overlay.opacity, [&](float scale) {
                     input.scale = scale;

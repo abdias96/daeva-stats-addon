@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/game_events.hpp"
 #include "aion2/plugin_registry.hpp"
 #include "common/config/json.hpp"
 #include "common/config/key_table.hpp"
@@ -56,6 +57,8 @@ struct OverlaySettings {
     bool show_heal{false};
     /// A skull after the name of each player who died in the fight.
     bool show_deaths{true};
+    /// How long the boss has left at the rate its HP is going down (boss_time_left).
+    bool show_time_left{true};
     /// Bars in each player's class colour; off, all in one colour.
     bool class_bars{true};
     /// Rows drawn, best first.
@@ -308,6 +311,7 @@ struct AppSettings {
     aion2::meter::MeterSettings meter;
     HistorySettings history;
     DaevaSettings daeva;
+    EventSettings events;
 };
 
 inline constexpr std::array<config::ConfigKey<CaptureSettings>, 2> kCaptureKeys{{
@@ -315,7 +319,7 @@ inline constexpr std::array<config::ConfigKey<CaptureSettings>, 2> kCaptureKeys{
     config::field<CaptureSettings, &CaptureSettings::detect_relays>("detect_relays"),
 }};
 
-inline constexpr std::array<config::ConfigKey<OverlaySettings>, 27> kOverlayKeys{{
+inline constexpr std::array<config::ConfigKey<OverlaySettings>, 28> kOverlayKeys{{
     config::field<OverlaySettings, &OverlaySettings::visible>("visible"),
     config::field<OverlaySettings, &OverlaySettings::locked>("locked"),
     config::field<OverlaySettings, &OverlaySettings::background_opacity>("background_opacity"),
@@ -337,6 +341,7 @@ inline constexpr std::array<config::ConfigKey<OverlaySettings>, 27> kOverlayKeys
     config::field<OverlaySettings, &OverlaySettings::show_block>("show_block"),
     config::field<OverlaySettings, &OverlaySettings::show_heal>("show_heal"),
     config::field<OverlaySettings, &OverlaySettings::show_deaths>("show_deaths"),
+    config::field<OverlaySettings, &OverlaySettings::show_time_left>("show_time_left"),
     config::field<OverlaySettings, &OverlaySettings::class_bars>("class_bars"),
     config::field<OverlaySettings, &OverlaySettings::max_rows>("max_rows"),
     config::field<OverlaySettings, &OverlaySettings::show_in_combat_only>("show_in_combat_only"),

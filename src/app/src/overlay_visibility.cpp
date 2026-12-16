@@ -4,6 +4,11 @@
 
 namespace aion2::app {
 
+float idle_fade(const AppSettings& settings, float opacity, bool locked, const OverlayConditions& now) noexcept {
+    if (!locked || now.fight_live || now.seconds_since_fight < kIdleAfterSeconds) return opacity;
+    return std::max(opacity * settings.window.idle_opacity, std::min(opacity, kMinOverlayOpacity));
+}
+
 bool foreground_is_game(std::span<const uint32_t> game_pids, std::optional<uint32_t> foreground_pid,
                         uint32_t own_pid) noexcept {
     if (game_pids.empty()) return false;
@@ -65,6 +70,16 @@ bool pets_shown(const AppSettings& settings, const OverlayConditions& now) noexc
     if (!p.locked) return true;
     if (p.hide_when_game_unfocused && !now.game_in_front) return false;
     if (p.hide_when_empty && now.pets_empty) return false;
+    return true;
+}
+
+bool vitals_shown(const AppSettings& settings, const OverlayConditions& now) noexcept {
+    const VitalsSettings& v = settings.vitals;
+    if (!settings.plugins.vitals) return false;
+    if (!v.locked) return true;
+    if (v.hide_when_game_unfocused && !now.game_in_front) return false;
+    if (v.show_in_dungeons_only && !now.in_dungeon) return false;
+    if (v.hide_when_empty && now.vitals_empty) return false;
     return true;
 }
 

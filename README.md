@@ -20,6 +20,7 @@ The meter listens to incoming game network traffic on your PC (who hit what, wit
 | [🎯 **Combat Power**](plugins/combat_power/README.md) | Shows the combat power of the player you are fighting, and of the strongest players in view: all of an arena's opponents or a dungeon's party, with their Abyss rank and gear score where the overlay has room. Players leave the list as they leave your view or die. Can list the nearest players instead, with their distance. Enemies are listed first, in red: the other faction (in the open world, only those with War Mode on), the other side in the Abyss (an Elyos-against-Elyos match included), and anyone who fights you. A transformed player (a high Abyss rank's Guardian Lord) is marked with a violet ✦ and the transformation's tier, and the overlay warns while a transformed enemy is near. Read from what the game already sends as players come into view—nothing is looked up online. | Disabled |
 | [💀 **PvP**](plugins/pvp/README.md) | Counts your kills, deaths and assists against other players this session, from the game's own notice of each death, with the ranking points and Abyss Points each one earned or cost and the damage you traded. Each opponent shows with their class, Abyss rank, gear score and combat power, and a violet ✦ if they were transformed. Nothing is looked up online or saved. | Disabled |
 | [🐾 **Pets**](plugins/pets/README.md) | Every pet's level and souls, and what each still needs for MAX, with that count beside each row of the soul shop, read off the screen. | **Enabled** |
+| [❤️ **Vitals**](plugins/vitals/README.md) | Your HP, MP, stamina and flight, how many enemies are on you, your target's HP, distance, whom it is on and the time left, and each party member's HP. | Disabled |
 
 ![The overlay through a whole boss fight, at twice the speed: three players trading places by DPS as the boss's HP bar falls, one dying and getting back up, until the kill](docs/images/overlay-fight.gif)
 
@@ -88,7 +89,7 @@ Each fight also keeps its timeline, deaths, buff uptimes and casts:
   </tr>
 </table>
 
-Each plugin's own page has more: [Combat Meter](plugins/combat_meter/README.md), [Auras](plugins/auras/README.md), [Ping](plugins/ping/README.md), [Combat Power](plugins/combat_power/README.md), [PvP](plugins/pvp/README.md), [Pets](plugins/pets/README.md).
+Each plugin's own page has more: [Combat Meter](plugins/combat_meter/README.md), [Auras](plugins/auras/README.md), [Ping](plugins/ping/README.md), [Combat Power](plugins/combat_power/README.md), [PvP](plugins/pvp/README.md), [Pets](plugins/pets/README.md), [Vitals](plugins/vitals/README.md).
 
 ---
 
@@ -198,6 +199,8 @@ Settings are stored in `%APPDATA%\daeva-stats\config.json` and generated with de
 | `window_x`, `window_y` | `-1`, `-1` | App window position in pixels (`-1, -1` centers on screen). |
 | `window_width`, `window_height` | `1280`, `760` | App window dimensions in pixels (clamped to at most 90% screen size). |
 | `fight_list_width` | `0` | Width of the saved-fights list on the Combat Meter page, in pixels at 100% scaling, as you last dragged its edge; `0` fits it to the window. |
+| `snap_overlays` | `true` | An overlay being dragged sticks to the screen's edges and to the other overlays. Hold Shift to move it freely. |
+| `idle_opacity` | `1` | Out of combat, every locked overlay but Pets is drawn at this share of its own opacity (0.2 to 1). |
 
 *(Note: "Start with Windows" is managed directly through Windows' User Run registry key rather than `config.json`)*.
 
@@ -231,6 +234,7 @@ Each plugin's configuration options are stored in their respective sections and 
 - [🎯 Combat Power Configuration](plugins/combat_power/README.md#configuration) (`combat_power`)
 - [💀 PvP Configuration](plugins/pvp/README.md#configuration) (`pvp`)
 - [🐾 Pets Configuration](plugins/pets/README.md#configuration) (`pets`)
+- [❤️ Vitals Configuration](plugins/vitals/README.md#configuration) (`vitals`)
 
 ### Data & File Locations
 All files are saved under `%APPDATA%\daeva-stats\`:

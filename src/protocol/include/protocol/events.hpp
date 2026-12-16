@@ -2,6 +2,7 @@
 
 #include "common/micros.hpp"
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -259,6 +260,37 @@ struct RemainingHp {
     /// and when an effect changes it. Seen for the local player; for others, rarely.
     bool has_max_hp{false};
     uint64_t max_hp{0};
+    /// The local player's other figures, each sent only when it changes. Maximums
+    /// come with a map load, and not with every one.
+    std::optional<uint32_t> mp{};
+    std::optional<uint32_t> max_mp{};
+    std::optional<uint32_t> stamina{};
+    std::optional<uint32_t> max_stamina{};
+    std::optional<uint32_t> flight{};
+    std::optional<uint32_t> max_flight{};
+    /// Their HP as kind 1 and the first list of kind 3 carry it.
+    std::optional<uint32_t> own_hp{};
+    std::optional<uint32_t> own_max_hp{};
+};
+
+/// 38 36: an NPC turned to `target`.
+struct TargetSet {
+    EntityId npc{0};
+    EntityId target{0};
+};
+
+/// 3b 36: an NPC let go of its target.
+struct TargetCleared {
+    EntityId npc{0};
+};
+
+/// 1b 92: a party member's HP and MP.
+struct PartyVitals {
+    EntityId id{0};
+    uint64_t hp{0};
+    uint64_t max_hp{0};
+    uint32_t mp{0};
+    uint32_t max_mp{0};
 };
 
 /// 2a 38 (a new instance) or 2b 38 (one renewed): an effect on an entity. A buff
@@ -421,7 +453,8 @@ struct PetSouls {
 
 using Event = std::variant<Heartbeat, Identity, Position, Spawn, Death, LeftView, MapLoad, Damage, Tick, PartyRoster, RemainingHp,
                            BuffApplied, BuffRemoved, SkillUsed, CooldownSet, SkillCast, ChainOffered, ChainWithdrawn,
-                           Pong, WarMode, KillNotice, RankingPoints, AbyssPoints, PetList, PetSouls>;
+                           Pong, WarMode, KillNotice, RankingPoints, AbyssPoints, PetList, PetSouls,
+                           TargetSet, TargetCleared, PartyVitals>;
 
 struct ParsedEvent {
     Micros ts{0};

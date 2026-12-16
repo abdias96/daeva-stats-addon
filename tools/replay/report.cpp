@@ -307,6 +307,27 @@ void Report::print_unnamed() const {
     for (const auto& [code, count] : skills) std::printf("  %10u  x%" PRIu64 "\n", code, count);
 }
 
+void Report::note_vitals(const proto::ParsedEvent& pe) {
+    m_vitals.on_event(pe);
+    m_vitals.tick(pe.ts);
+    if (pe.ts < m_vitals_printed + kMicrosPerSecond) return;
+    const vitals::VitalsSnapshot s = m_vitals.snapshot(pe.ts);
+    if (!s.target) return;
+    m_vitals_printed = pe.ts;
+    const auto gauge = [](const vitals::Gauge& g) {
+        return (g.current ? std::to_string(*g.current) : std::string{"-"}) + "/" +
+               (g.max ? std::to_string(*g.max) : std::string{"-"});
+    };
+    const vitals::TargetRow& target = *s.target;
+    const std::string called = target.npc_code != 0 ? game::npc_label(target.npc_code)
+                                                    : (target.name.empty() ? std::string{"?"} : name(target.name, target.id));
+    std::printf("%+.1f  hp %s mp %s st %s fl %s | on you %zu | %s hp %s%s %.1fm%s left %.0fs | party %zu\n", rel(pe.ts),
+                gauge(s.hp).c_str(), gauge(s.mp).c_str(), gauge(s.stamina).c_str(), gauge(s.flight).c_str(),
+                s.targeted_by, called.c_str(), gauge(target.hp).c_str(), target.dead ? " dead" : "",
+                static_cast<double>(target.distance_m), target.on_you ? " on you" : "",
+                target.time_left ? static_cast<double>(*target.time_left) / 1e6 : -1.0, s.party.size());
+}
+
 void Report::on_event(const proto::ParsedEvent& pe, const meter::CombatantRegistry& reg) {
     if (const auto* beat = std::get_if<proto::Heartbeat>(&pe.event)) {
         m_server_ahead_ms = static_cast<int64_t>(beat->server_ms) - static_cast<int64_t>(pe.ts / kMicrosPerMilli);
@@ -315,6 +336,7 @@ void Report::on_event(const proto::ParsedEvent& pe, const meter::CombatantRegist
     if (m_opt.ping) note_ping(pe);
     if (m_opt.unnamed) note_unnamed(pe, reg);
     if (m_opt.enemies) note_enemies(pe);
+    if (m_opt.vitals) note_vitals(pe);
     if (!m_opt.events && !m_opt.auras) return;
     const double t = rel(pe.ts);
     const bool aura = std::holds_alternative<proto::BuffApplied>(pe.event) ||

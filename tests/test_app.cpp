@@ -5,6 +5,7 @@
 #include "app/app_runtime.hpp"
 #include "app/app_settings.hpp"
 #include "app/aura_view.hpp"
+#include "app/overlay_snap.hpp"
 #include "app/overlay_visibility.hpp"
 #include "app/display_format.hpp"
 #include "app/history_list.hpp"
@@ -896,6 +897,26 @@ TEST_CASE(OverlayVisibility, PetsFollowTheirPluginAndTheirOwnConditions) {
     TEST_ASSERT(pets_shown(s, now));
 }
 
+TEST_CASE(OverlayVisibility, VitalsFollowTheirPluginAndTheirOwnConditions) {
+    AppSettings s;
+    OverlayConditions now;
+    now.vitals_empty = true;
+    TEST_ASSERT_FALSE(vitals_shown(s, now));  // the plugin is off by default
+    s.plugins.vitals = true;
+    s.vitals.locked = true;
+    TEST_ASSERT(vitals_shown(s, now));
+    s.vitals.hide_when_empty = true;
+    TEST_ASSERT_FALSE(vitals_shown(s, now));
+    s.vitals.locked = false;
+    TEST_ASSERT(vitals_shown(s, now));
+    s.vitals.locked = true;
+    now.vitals_empty = false;
+    TEST_ASSERT(vitals_shown(s, now));
+    s.vitals.show_in_dungeons_only = true;
+    now.in_dungeon = false;
+    TEST_ASSERT_FALSE(vitals_shown(s, now));
+}
+
 TEST_CASE(OverlayVisibility, PvpFollowsItsPluginAndItsOwnConditions) {
     AppSettings s;
     OverlayConditions now;
@@ -936,8 +957,40 @@ TEST_CASE(OverlayVisibility, PvpFollowsItsPluginAndItsOwnConditions) {
     TEST_ASSERT(pvp_shown(s, now));
 }
 
+TEST_CASE(OverlayVisibility, OutOfCombatFadesOnlyWhatIsLocked) {
+    AppSettings s;
+    OverlayConditions now;
+    TEST_ASSERT_EQ(idle_fade(s, 0.8f, true, now), 0.8f);  // off by default
+    s.window.idle_opacity = 0.5f;
+    TEST_ASSERT_EQ(idle_fade(s, 0.8f, true, now), 0.4f);
+    TEST_ASSERT_EQ(idle_fade(s, 0.8f, false, now), 0.8f);
+    TEST_ASSERT_EQ(idle_fade(s, 0.3f, true, now), kMinOverlayOpacity);
+    now.seconds_since_fight = 1.0;
+    TEST_ASSERT_EQ(idle_fade(s, 0.8f, true, now), 0.8f);
+    now.seconds_since_fight = 60.0;
+    now.fight_live = true;
+    TEST_ASSERT_EQ(idle_fade(s, 0.8f, true, now), 0.8f);
+}
+
+TEST_CASE(OverlaySnap, SticksToTheNearestEdgeWithinReach) {
+    const SnapRect screen{0, 0, 1920, 1080};
+    // Both axes, each by itself; the size is kept.
+    TEST_ASSERT((snap_to_edges({8, 500, 208, 600}, screen, {}, 12) == SnapRect{0, 500, 200, 600}));
+    TEST_ASSERT((snap_to_edges({1725, 975, 1925, 1075}, screen, {}, 12) == SnapRect{1720, 980, 1920, 1080}));
+    TEST_ASSERT((snap_to_edges({13, 500, 213, 600}, screen, {}, 12) == SnapRect{13, 500, 213, 600}));
+    // Beside another overlay, and level with it.
+    const SnapRect other[]{{300, 400, 500, 600}};
+    TEST_ASSERT((snap_to_edges({507, 405, 707, 505}, screen, other, 12) == SnapRect{500, 400, 700, 500}));
+    // Under it, lined up on the left.
+    TEST_ASSERT((snap_to_edges({296, 609, 396, 709}, screen, other, 12) == SnapRect{300, 600, 400, 700}));
+    // Its edge does not pull from across the screen.
+    TEST_ASSERT((snap_to_edges({507, 800, 707, 900}, screen, other, 12) == SnapRect{507, 800, 707, 900}));
+    // A monitor left of the main one.
+    TEST_ASSERT((snap_to_edges({-1915, 5, -1715, 105}, {-1920, 0, 0, 1080}, {}, 12) == SnapRect{-1920, 0, -1720, 100}));
+}
+
 TEST_CASE(Plugins, EverySwitchIsReachedByItsId) {
-    aion2::plugins::PluginSwitches on{false, false, false, false, false, false};
+    aion2::plugins::PluginSwitches on{false, false, false, false, false, false, false};
     for (const auto& d : aion2::plugins::ALL) {
         TEST_ASSERT_FALSE(on.enabled(d.id));
         on.set(d.id, true);
@@ -945,7 +998,7 @@ TEST_CASE(Plugins, EverySwitchIsReachedByItsId) {
         TEST_ASSERT(aion2::plugins::find(d.id).id == d.id);
     }
     TEST_ASSERT(on == aion2::plugins::ALL_ON);
-    TEST_ASSERT_EQ(aion2::plugins::ALL.size(), size_t{6});
+    TEST_ASSERT_EQ(aion2::plugins::ALL.size(), size_t{7});
 }
 
 TEST_CASE(AppSettings, MissingFileGivesDefaults) {

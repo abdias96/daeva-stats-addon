@@ -13,6 +13,7 @@
 #include "pvp/pvp_plugin.hpp"
 #include "protocol/frame_decoder.hpp"
 #include "protocol/packet_parser.hpp"
+#include "vitals/vitals_plugin.hpp"
 
 #include <cstdint>
 #include <functional>
@@ -79,6 +80,9 @@ struct LiveSnapshot {
     aion2::pvp::PvpSnapshot pvp;
     /// The Pets plugin's: each pet's level and souls. Empty while the plugin is off.
     aion2::pets::PetSnapshot pets;
+    /// The Vitals plugin's: the local player's bars, their target and their party.
+    /// Empty while the plugin is off.
+    aion2::vitals::VitalsSnapshot vitals;
 };
 
 /**
@@ -89,7 +93,7 @@ struct LiveSnapshot {
  * One instance runs on one thread: the live engine thread, or the replay tool.
  * Both drive it the same way, on the capture clock, so a replay of a recording
  * reproduces the live meter's fights exactly. A plugin switched off gets no events
- * and no ticks, the Pets plugin apart (m_pets).
+ * and no ticks, the Pets and Vitals plugins apart (m_pets, m_vitals).
  */
 class Pipeline final : private proto::FrameSink {
 public:
@@ -170,6 +174,9 @@ private:
     /// Fed whether its switch is on or not: the game sends the list once, as a
     /// character enters the world, and souls missed meanwhile would be gone for good.
     aion2::pets::PetPlugin m_pets;
+    /// Fed while it is off too: what an NPC is comes once, as it comes into view, so
+    /// one switched on mid-map would name none of those already there.
+    aion2::vitals::VitalsPlugin m_vitals;
     aion2::plugins::PluginSwitches m_plugins;
     std::vector<proto::ParsedEvent> m_events;
     uint64_t m_dropped{0};

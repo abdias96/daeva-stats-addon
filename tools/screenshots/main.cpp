@@ -22,6 +22,7 @@
 #include "app/ping_view.hpp"
 #include "app/power_view.hpp"
 #include "app/pets_view.hpp"
+#include "app/vitals_view.hpp"
 #include "game/pet_names.hpp"
 #include "app/pvp_view.hpp"
 #include "app/game_icons.hpp"
@@ -349,6 +350,47 @@ bool render_pvp(Scene& scene, const app::PvpSettings& settings, const std::files
     input.settings = &settings;
     input.scale = kScale;
     return render_drawn(scene, out_dir, [&] { (void)app::draw_pvp(input); });
+}
+
+/// The vitals overlay.
+bool render_vitals(Scene& scene, const app::VitalsSettings& settings, const std::filesystem::path& out_dir) {
+    app::VitalsFrameInput input;
+    input.snapshot = &scene.snapshot;
+    input.settings = &settings;
+    input.scale = kScale;
+    return render_drawn(scene, out_dir, [&] { (void)app::draw_vitals(input); });
+}
+
+/// A party of four on a boss, its tank holding it.
+vitals::VitalsSnapshot vitals_demo() {
+    vitals::VitalsSnapshot v;
+    v.hp = {23'754, 31'442};
+    v.mp = {2'980, 3'970};
+    v.stamina = {118'000, 169'700};
+    v.flight = {690'000, 750'000};
+    v.targeted_by = 1;
+    vitals::TargetRow t;
+    t.id = 18024;
+    t.npc_code = 2'980'159;
+    t.hp = {4'180'000, 9'600'000};
+    t.distance_m = 3.2f;
+    t.on = 501;
+    t.on_name = "Zikel";
+    t.time_left = 84 * kMicrosPerSecond;
+    v.target = t;
+    const auto member = [&v](const char* name, game::AionClass cls, uint64_t hp, size_t on) {
+        vitals::PartyRow p;
+        p.id = 501 + v.party.size();
+        p.name = name;
+        p.cls = cls;
+        p.hp = {hp, 30'000};
+        p.targeted_by = on;
+        v.party.push_back(p);
+    };
+    member("Lumiel", game::AionClass::Cleric, 29'000, 0);
+    member("Vaizel", game::AionClass::Ranger, 7'200, 0);
+    member("Zikel", game::AionClass::Templar, 21'500, 1);
+    return v;
 }
 
 /// The pets overlay.
@@ -802,6 +844,25 @@ int main(int argc, char** argv) {
         ok = render_pvp(scene, unlocked, out_dir) && ok;
     }
     ok = build_overlay_fonts(font, bold, kBaseFontSize) && ok;
+    // The vitals overlay: locked with everything, and unlocked while nothing has come.
+    app::VitalsSettings vitals_settings;
+    vitals_settings.locked = true;
+    pipeline::LiveSnapshot vitals_snapshot = live.snapshot;
+    vitals_snapshot.vitals = vitals_demo();
+    Scene vitals_scene{"overlay-vitals.png", static_cast<float>(vitals_settings.width),
+                       static_cast<float>(vitals_settings.height), vitals_snapshot};
+    ok = render_vitals(vitals_scene, vitals_settings, out_dir) && ok;
+    if (all) {
+        app::VitalsSettings unlocked = vitals_settings;
+        unlocked.locked = false;
+        Scene scene = vitals_scene;
+        scene.file = "overlay-vitals-unlocked-narrow.png";
+        scene.width = 170.0f;
+        ok = render_vitals(scene, unlocked, out_dir) && ok;
+        scene.file = "overlay-vitals-empty.png";
+        scene.snapshot.vitals = {};
+        ok = render_vitals(scene, unlocked, out_dir) && ok;
+    }
     // The pets overlay, and the counts as the soul shop's rows get them.
     app::PetSettings pet_settings;
     pet_settings.locked = true;
@@ -926,6 +987,11 @@ int main(int argc, char** argv) {
     app::AppSettings pets_app_settings = app_settings;
     pets_app_settings.plugins.pets = true;
     ok = render_app(pets_page, pets_app_settings, out_dir) && ok;
+    AppScene vitals_page{"app-vitals.png", vitals_snapshot, damage.history, {}};
+    vitals_page.view.page = app::AppPage::Vitals;
+    app::AppSettings vitals_app_settings = app_settings;
+    vitals_app_settings.plugins.vitals = true;
+    ok = render_app(vitals_page, vitals_app_settings, out_dir) && ok;
     if (all) {
         AppScene healing = damage;
         healing.file = "app-healing.png";

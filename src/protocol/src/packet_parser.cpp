@@ -52,6 +52,14 @@ constexpr uint8_t kStatHp = 0;
 /// Max HP: at login and on each map, the local player's climbed 11,988, 17,421,
 /// 21,320 and 25,373 as their gear's figures added up, and current HP never passed it.
 constexpr uint8_t kStatMaxHp = 7;
+/// The local player's others, each current with its maximum seven codes on, as HP
+/// is. Never above it in 47 minutes of play. 4 and 5 are not identified.
+constexpr uint8_t kStatMp = 1;
+constexpr uint8_t kStatStamina = 3;
+constexpr uint8_t kStatFlight = 6;
+constexpr uint8_t kStatMaxMp = 8;
+constexpr uint8_t kStatMaxStamina = 10;
+constexpr uint8_t kStatMaxFlight = 13;
 /// 2a 38 / 2b 38's kind byte: 0x11, or 0x13 with the applying skill (a u32) after
 /// the level. No other was seen in 13,887 records.
 constexpr uint8_t kBuffKind = 0x11;
@@ -353,8 +361,19 @@ std::optional<RemainingHp> read_entity_values(ByteReader& r) {
     v.self = kind != kValuesOther;
     if (v.self) {
         for (uint8_t i = 0; i < count; ++i) {
-            (void)r.u8();  // stat
-            (void)r.u32le();
+            const uint8_t stat = r.u8();
+            const uint32_t value = r.u32le();
+            switch (stat) {
+                case kStatHp: v.own_hp = value; break;
+                case kStatMaxHp: v.own_max_hp = value; break;
+                case kStatMp: v.mp = value; break;
+                case kStatMaxMp: v.max_mp = value; break;
+                case kStatStamina: v.stamina = value; break;
+                case kStatMaxStamina: v.max_stamina = value; break;
+                case kStatFlight: v.flight = value; break;
+                case kStatMaxFlight: v.max_flight = value; break;
+                default: break;
+            }
         }
         if (kind == kValuesSelf) return r.ok() && r.at_end() ? std::optional<RemainingHp>(v) : std::nullopt;
         count = r.u8();
@@ -486,6 +505,9 @@ void PacketParser::parse(const Frame& frame, std::vector<ParsedEvent>& out) {
         case opcode::Tick:
         case opcode::PartyRoster:
         case opcode::RemainingHp:
+        case opcode::TargetSet:
+        case opcode::TargetCleared:
+        case opcode::PartyVitals:
         case opcode::SkillUse:
         case opcode::CooldownSet:
         case opcode::ChainOffered:
@@ -710,6 +732,34 @@ bool PacketParser::parse_known(const Frame& frame, std::vector<ParsedEvent>& out
             const auto values = read_entity_values(r);
             if (!values) return false;
             emit(*values);
+            return true;
+        }
+        case opcode::TargetSet: {
+            TargetSet t;
+            t.npc = normalize_entity_id(r.varint());
+            t.target = normalize_entity_id(r.varint());
+            (void)r.u8();  // 01 in every record
+            if (!r.ok() || !r.at_end() || t.npc == 0 || t.target == 0) return false;
+            emit(t);
+            return true;
+        }
+        case opcode::TargetCleared: {
+            TargetCleared t;
+            t.npc = normalize_entity_id(r.varint());
+            if (!r.ok() || !r.at_end() || t.npc == 0) return false;
+            emit(t);
+            return true;
+        }
+        case opcode::PartyVitals: {
+            // Seen once by hand, so what does not add up is refused.
+            PartyVitals v;
+            v.id = normalize_entity_id(r.varint());
+            v.hp = r.varint();
+            v.max_hp = r.varint();
+            v.mp = r.u32le();
+            v.max_mp = r.u32le();
+            if (!r.ok() || v.id == 0 || v.max_hp == 0 || v.hp > v.max_hp || v.mp > v.max_mp) return false;
+            emit(v);
             return true;
         }
         case opcode::Cast: {

@@ -117,10 +117,15 @@ add_library(aion2_pets STATIC ${AION2_PETS_SOURCES})
 target_include_directories(aion2_pets PUBLIC plugins/pets/include)
 target_link_libraries(aion2_pets PUBLIC aion2_game PRIVATE aion2_warnings)
 
+file(GLOB AION2_VITALS_SOURCES CONFIGURE_DEPENDS plugins/vitals/src/*.cpp)
+add_library(aion2_vitals STATIC ${AION2_VITALS_SOURCES})
+target_include_directories(aion2_vitals PUBLIC plugins/vitals/include)
+target_link_libraries(aion2_vitals PUBLIC aion2_game PRIVATE aion2_warnings)
+
 file(GLOB AION2_PIPELINE_SOURCES CONFIGURE_DEPENDS src/pipeline/src/*.cpp)
 add_library(aion2_pipeline STATIC ${AION2_PIPELINE_SOURCES})
 target_include_directories(aion2_pipeline PUBLIC src/pipeline/include)
-target_link_libraries(aion2_pipeline PUBLIC aion2_capture aion2_meter aion2_auras aion2_ping aion2_combat_power aion2_pvp aion2_pets
+target_link_libraries(aion2_pipeline PUBLIC aion2_capture aion2_meter aion2_auras aion2_ping aion2_combat_power aion2_pvp aion2_pets aion2_vitals
                       PRIVATE aion2_warnings)
 
 # Dear ImGui with its Win32 and DX11 backends: Windows only. Its headers are SYSTEM

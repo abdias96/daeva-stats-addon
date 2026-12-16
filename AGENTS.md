@@ -15,7 +15,9 @@ a plugin:
 - [`plugins/combat_power/AGENTS.md`](plugins/combat_power/AGENTS.md): other players'
   combat power as the game sends it, the target, the list;
 - [`plugins/pets/AGENTS.md`](plugins/pets/AGENTS.md): each pet's level and souls, and the
-  soul shop's rows read off the screen.
+  soul shop's rows read off the screen;
+- [`plugins/vitals/AGENTS.md`](plugins/vitals/AGENTS.md): the local player's HP, MP,
+  stamina and flight, their target, their party.
 - [`plugins/pvp/AGENTS.md`](plugins/pvp/AGENTS.md): kills, deaths and assists against
   other players, and the points each earned or cost.
 
@@ -36,13 +38,14 @@ The meter **reads** the game's network traffic and **draws its own window**. It 
   functions);
 - sends anything: no packets (`pcap_sendpacket`, `pcap_inject`, WinDivert), no input
   (`SendInput`, `keybd_event`, `mouse_event`, `PostThreadMessage` to the game);
-- talks to any server but daevastats.com, and to it only for the link the player turns
-  on (`DaevaLink`, Settings → Daeva Stats), off by default and
+- talks to any server but two. GitHub, for this repository's releases: one check at
+  start (`check_for_updates`, on by default), and a download when the player asks for
+  it; the request carries nothing about them. And daevastats.com, only for the link the
+  player turns on (`DaevaLink`, Settings → Daeva Stats), off by default and
   with a switch for each: their own PvP records, with the opponent's class, level,
   combat power and rank, never their name, server or legion; and a summary of their
   own boss fights (`DaevaFight`), which has no room for another player's figures. Nothing reaches the game or its servers, and there is no telemetry. A
-  recording played back (`--replay`) uploads nothing. Upstream's self-update is kept
-  in the tree but not wired up: its releases are not ours.
+  recording played back (`--replay`) uploads nothing.
 
 `tools/check_forbidden_apis.sh` greps our code (not `src/third_party`) for those APIs,
 and keeps every network API in `src/common/src/os/http_client.cpp`.
@@ -190,6 +193,8 @@ plugins/pvp/     aion2::pvp (include prefix pvp/; its AGENTS.md and README.md)
     read as their kill, death or assist, the points that came with it, the session)
 plugins/pets/    aion2::pets (include prefix pets/; its AGENTS.md and README.md)
     pet_plugin, pet_book (levels and souls), pet_store (pets.json)
+plugins/vitals/  aion2::vitals (include prefix vitals/; its AGENTS.md and README.md)
+    vitals_tracker (the local player's bars, their target, their party)
 src/pipeline/    aion2::pipeline   stream_demux (flows -> frames), pipeline (parser, then
                  each plugin switched on)
 src/app/         aion2::app
@@ -197,11 +202,12 @@ src/app/         aion2::app
     game_events (the world events' hours on each region's clock, its daylight saving
     included, and the alerts before them; no ImGui),
     overlay_view (the Combat Meter's overlay), aura_view (the Auras'), ping_view
-    (the Ping's), power_view (the Combat Power's) and pvp_view (the PvP's; ImGui,
-    behind HAVE_IMGUI),
-    overlay_chrome (what the five share, so they stay one look: the fonts, the frame,
+    (the Ping's), power_view (the Combat Power's), pvp_view (the PvP's), pet_view (the
+    Pets') and vitals_view (the Vitals'; ImGui, behind HAVE_IMGUI),
+    overlay_chrome (what they share, so they stay one look: the fonts, the frame,
     the header's buttons, the grip, the bars),
-    overlay_visibility, app_frame (the app window's contents),
+    overlay_visibility (when each shows, and the fade out of combat), overlay_snap
+    (where a dragged one lands), app_frame (the app window's contents),
     update_check (release parsing, versions, the update balloon) and updater (check,
     download, stage, swap), both ported from ffxiv-hub,
     game_icons (class emblems, skill icons and items' effect icons from
@@ -264,7 +270,7 @@ plugin; capture + the plugins ← pipeline ← app. No plugin depends on another
 | Capture (one per Npcap adapter, or the FileSource thread) | its pcap handle | `BoundedQueue<OwnedPacket>` (8192), `try_push` only. A full queue drops and counts, and the drop shows up as a TCP gap. Each Npcap thread also samples the capture clock against the performance counter (`ClockOffsetEstimator`, under its own mutex), which the engine reads before each packet and each tick. |
 | Npcap watcher | the loopback filter text | a mutex plus an atomic generation counter. Each capture thread applies a new filter itself between `pcap_next_ex` calls, because a pcap handle is not shared. |
 | Engine (`AppRuntime::run`) | `Pipeline`, `HistoryStore` writes, the recorder | publishes `LiveSnapshot` into a `SnapshotSlot` every 200 ms of capture time, and whenever the queue runs dry. Its clock is the packets' time; with the queue empty, the latest packet's plus the source's clock elapsed since it was dequeued (One clock). A fight's `FightDetail` is shared, never copied: a snapshot holds a pointer to it. Stopped (Exit, Update & restart), it drains the closed queue, ends the live fight (`Manual`, at the last packet's time) and saves it before it returns. |
-| UI (`wWinMain`) | the six windows (the app window and the meter, aura, ping, combat power and PvP overlays, each with its own ImGui context), the tray, `AppSettings`, the `Updater` | reads snapshots and the history index (copied under a mutex). Requests go to the engine as atomics: end fight, recording on/off, clear history, start the PvP session over. New meter and history settings and the plugin switches go through `AppRuntime::update_settings`, under the mutex, and so do the saved fights to delete or keep (`request_delete_fights`, `request_keep_fights`); the engine applies them on its next pass. |
+| UI (`wWinMain`) | the windows (the app window, the meter, aura, ping, combat power, PvP, pets and vitals overlays, and the soul shop's counts, each with its own ImGui context), the tray, `AppSettings`, the `Updater` | reads snapshots and the history index (copied under a mutex). Requests go to the engine as atomics: end fight, recording on/off, clear history, start the PvP session over. New meter and history settings and the plugin switches go through `AppRuntime::update_settings`, under the mutex, and so do the saved fights to delete or keep (`request_delete_fights`, `request_keep_fights`); the engine applies them on its next pass. |
 | Updater worker (one at a time) | the check or the download | `Updater::status()`, copied under its mutex, which the UI reads each frame. Staged files are moved into place on the UI thread (`apply_staged`). `stop()` cancels a download and joins, before the engine stops. |
 
 `make tsan` runs the suite under ThreadSanitizer. The `AppRuntime` tests drive real
@@ -947,8 +953,7 @@ capture, where all 17,182 records parse):
   cast as 12350130, specialties 1 and 3 (their slots on questlog.gg, aion2.app's
   order on its page). On every skill
   whose level the capture gave, the count of picks matched the slots.
-- **Seen, not read:** `1b 92` is a party member's HP and MP (id, cur and max HP varints,
-  MP u32 twice; 21,750 / 23,170), `1c 92` their position and legion name; `4a 36` the
+- **Seen, not read:** `1c 92` is a party member's position and legion name; `4a 36` the
   local player's stats (id, count u8, then stat u16 and value u32 pairs); `2a 37`
   and `1d 37` movement of some other shape (`1d 37` is the most frequent packet
   after the heartbeat, 8 to 12 bytes: steps as small differences, perhaps). `57 8d`
@@ -1210,6 +1215,7 @@ capture, one tray and one updater, around them.
 | Combat Power | `plugins/combat_power` | other players' combat power as the game sends it, with their Abyss rank and gear score: the target's, and the strongest in view (all of an arena's or a dungeon's), or the nearest, enemies first and in red (the other faction, in War Mode outside the Abyss and the instances, the other Abyss side, whoever fights the local player or their party), the transformed marked and a transformed enemy near warned of; the combat power overlay | off |
 | PvP | `plugins/pvp` | the local player's kills, deaths and assists against other players this session, off the game's notice of each death, with the ranking points and Abyss Points each earned or cost, the damage traded, and each opponent's rank, gear score, combat power and whether they were transformed; the PvP overlay | off |
 | Pets | `plugins/pets` | each pet's level and souls, off the game's own list, and the count beside each row of the soul shop, read off the screen | on |
+| Vitals | `plugins/vitals` | the local player's HP, MP, stamina and flight, how many enemies are on them, the enemy they attack (HP, distance, whom it is on, the time left) and the party's HP; the vitals overlay | off |
 
 - **One table names them.** `include/aion2/plugin_registry.hpp` holds each plugin's id,
   name, description, config section and default switch; the sidebar, the dashboard,
@@ -1300,8 +1306,7 @@ public: GitHub's API shows a private repository's releases to no anonymous calle
 - **The installer is beside the contract, not in it.** A release also carries
   `daeva-stats-windows-x64-setup.exe` (`packaging/windows/installer.nsi`, NSIS,
   built by CI's `installer` job around build-windows' exe). It installs for the user
-  alone, with no administrator prompt, into `%LOCALAPPDATA%\Programs\AION 2 Combat
-  Meter`: a folder of the user's own, so Update & restart swaps the exe there as in
+  alone, into `%LOCALAPPDATA%\Programs\Daeva Stats`: a folder of the user's own, so Update & restart swaps the exe there as in
   one the zip was extracted to. The updater never downloads it.
   - It adds a Start menu shortcut and an entry in Windows' app list (HKCU's
     `Uninstall\AION2CombatMeter`). An in-app update leaves that entry's version
@@ -1333,6 +1338,7 @@ public: GitHub's API shows a private repository's releases to no anonymous calle
 | `aion2meter-replay --ping` | anywhere | A capture's pongs, and per connection how their echo and the heartbeats spread. |
 | `aion2meter-replay --enemies` | anywhere | Who the Combat Power plugin takes for an enemy, when, and why: their side, a fight, their faction, and on an open map their War Mode. |
 | `aion2meter-replay --pvp` | anywhere | The PvP plugin's kills, deaths and assists as it made them, each with its points, and the session's tally. |
+| `aion2meter-replay --vitals` | anywhere | What the Vitals plugin would show, a line per change. |
 | CI `build-windows` | GitHub | The only MSVC build: the app, ctest, the replay smoke test, the zip. |
 | CI `installer` | GitHub (windows-2022, which has NSIS) | The installer around that exe, installed and uninstalled on the runner (`try-installer.ps1`). The release job takes the SHA-256 of every asset. |
 

@@ -14,6 +14,7 @@
 #include "app/ping_view.hpp"
 #include "app/power_view.hpp"
 #include "app/pets_view.hpp"
+#include "app/vitals_view.hpp"
 #include "app/pvp_view.hpp"
 #include "app/daeva_link.hpp"
 #include "app/updater.hpp"
@@ -282,6 +283,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     const bool have_pets = pets_window.create(app::win32::placement_of(settings.pets, settings.plugins.pets),
                                               L"Daeva Stats Pets", false, pets_error);
     if (!have_pets) os::Logger::error(pets_error);
+    app::win32::OverlayWindow vitals_window;
+    std::string vitals_error;
+    const bool have_vitals = vitals_window.create(app::win32::placement_of(settings.vitals, settings.plugins.vitals),
+                                              L"Daeva Stats Vitals", false, vitals_error);
+    if (!have_vitals) os::Logger::error(vitals_error);
     // The counts over the soul shop: never clickable, shown only while a shop is read.
     app::win32::OverlayWindow shop_window;
     std::string shop_error;
@@ -321,6 +327,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         if (have_pvp) pvp_window.set_locked(locked);
         settings.pets.locked = locked;
         if (have_pets) pets_window.set_locked(locked);
+        settings.vitals.locked = locked;
+        if (have_vitals) vitals_window.set_locked(locked);
         settings_dirty = true;
     };
     // The window follows overlay_shown() each frame; this is the user's switch.
@@ -366,6 +374,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         if (have_power && power_window.locked() != settings.power.locked) power_window.set_locked(settings.power.locked);
         if (have_pvp && pvp_window.locked() != settings.pvp.locked) pvp_window.set_locked(settings.pvp.locked);
         if (have_pets && pets_window.locked() != settings.pets.locked) pets_window.set_locked(settings.pets.locked);
+        if (have_vitals && vitals_window.locked() != settings.vitals.locked) vitals_window.set_locked(settings.vitals.locked);
     };
 
     window.on_hotkey = [&](app::win32::Hotkey key) {
@@ -421,6 +430,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         settings.pets.y = r.top;
         settings.pets.width = r.right - r.left;
         settings.pets.height = r.bottom - r.top;
+        settings_dirty = true;
+    };
+    vitals_window.on_geometry_changed = [&] {
+        const RECT r = vitals_window.screen_rect();
+        settings.vitals.x = r.left;
+        settings.vitals.y = r.top;
+        settings.vitals.width = r.right - r.left;
+        settings.vitals.height = r.bottom - r.top;
         settings_dirty = true;
     };
 
@@ -650,6 +667,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 settings.pets.y = -1;
                 save_now();
             }
+            if (actions.reset_vitals_position && have_vitals) {
+                vitals_window.reset_position();
+                settings.vitals.x = -1;
+                settings.vitals.y = -1;
+                save_now();
+            }
             if (actions.reset_pvp) runtime.request_pvp_reset();
             open_target(actions.open);
             if (actions.check_daeva && daeva) {
@@ -663,6 +686,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             }
         }
 
+        app::win32::OverlayWindow::set_snapping(settings.window.snap_overlays);
         app::OverlayConditions conditions;
         conditions.fight_live = snapshot != nullptr && snapshot->fight.live;
         if (conditions.fight_live) last_live = Clock::now();
@@ -681,6 +705,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         conditions.pets_empty =
             settings.plugins.pets && settings.pets.hide_when_empty &&
             (snapshot == nullptr || app::pet_layout(snapshot->pets, settings.pets).rows.empty());
+        conditions.vitals_empty =
+            settings.plugins.vitals && settings.vitals.hide_when_empty &&
+            (snapshot == nullptr || app::vitals_empty(snapshot->vitals, settings.vitals));
         conditions.pvp_fought_on_map = snapshot != nullptr && snapshot->pvp.fought_on_map;
         if (const bool shown = app::overlay_shown(settings, conditions); shown != window.visible()) {
             window.set_visible(shown);
@@ -694,7 +721,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             input.settings = &settings.overlay;
             input.event = app::event_line(settings.events, capture::wall_clock_now());
             const app::OverlayActions actions =
-                window.render(settings.overlay.scale, settings.overlay.opacity, [&](float scale) {
+                window.render(settings.overlay.scale, app::idle_fade(settings, settings.overlay.opacity, settings.overlay.locked, conditions), [&](float scale) {
                     input.scale = scale;
                     return app::draw_overlay(input);
                 });
@@ -728,7 +755,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 aura_window.set_icon_px(settings.auras.icons ? static_cast<float>(settings.auras.icon_size)
                                                              : app::kAuraBarIconPx);
                 const app::OverlayActions actions =
-                    aura_window.render(settings.auras.scale, settings.auras.opacity, [&](float scale) {
+                    aura_window.render(settings.auras.scale, app::idle_fade(settings, settings.auras.opacity, settings.auras.locked, conditions), [&](float scale) {
                         input.scale = scale;
                         return app::draw_auras(input);
                     });
@@ -750,7 +777,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 input.snapshot = snapshot.get();
                 input.settings = &settings.ping;
                 const app::OverlayActions actions =
-                    ping_window.render(settings.ping.scale, settings.ping.opacity, [&](float scale) {
+                    ping_window.render(settings.ping.scale, app::idle_fade(settings, settings.ping.opacity, settings.ping.locked, conditions), [&](float scale) {
                         input.scale = scale;
                         return app::draw_ping(input);
                     });
@@ -772,7 +799,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 input.snapshot = snapshot.get();
                 input.settings = &settings.power;
                 const app::OverlayActions actions =
-                    power_window.render(settings.power.scale, settings.power.opacity, [&](float scale) {
+                    power_window.render(settings.power.scale, app::idle_fade(settings, settings.power.opacity, settings.power.locked, conditions), [&](float scale) {
                         input.scale = scale;
                         return app::draw_power(input);
                     });
@@ -794,7 +821,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 input.snapshot = snapshot.get();
                 input.settings = &settings.pvp;
                 const app::OverlayActions actions =
-                    pvp_window.render(settings.pvp.scale, settings.pvp.opacity, [&](float scale) {
+                    pvp_window.render(settings.pvp.scale, app::idle_fade(settings, settings.pvp.opacity, settings.pvp.locked, conditions), [&](float scale) {
                         input.scale = scale;
                         return app::draw_pvp(input);
                     });
@@ -828,6 +855,27 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 if (actions.open_app) open_app();
             }
         }
+        if (have_vitals) {
+            if (const bool shown = app::vitals_shown(settings, conditions); shown != vitals_window.visible()) {
+                vitals_window.set_visible(shown);
+            }
+            if (vitals_window.visible()) {
+                app::VitalsFrameInput input;
+                input.snapshot = snapshot.get();
+                input.settings = &settings.vitals;
+                const app::OverlayActions actions =
+                    vitals_window.render(settings.vitals.scale, app::idle_fade(settings, settings.vitals.opacity, settings.vitals.locked, conditions), [&](float scale) {
+                        input.scale = scale;
+                        return app::draw_vitals(input);
+                    });
+                if (actions.lock) {
+                    settings.vitals.locked = true;
+                    vitals_window.set_locked(true);
+                    settings_dirty = true;
+                }
+                if (actions.open_app) open_app();
+            }
+        }
 
         if (have_shop) {
             // Read only with something to say: the pets known, the game itself in front
@@ -839,7 +887,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             std::vector<RECT> own;
             if (game != nullptr) {
                 for (const app::win32::OverlayWindow* w :
-                     {&window, &aura_window, &ping_window, &power_window, &pvp_window}) {
+                     {&window, &aura_window, &ping_window, &power_window, &pvp_window, &vitals_window}) {
                     if (w->visible()) own.push_back(w->screen_rect());
                 }
                 if (pets_window.visible()) covered.push_back(pets_window.screen_rect());
@@ -879,10 +927,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             if (have_power) power_window.keep_on_top();
             if (have_pvp) pvp_window.keep_on_top();
             if (have_pets) pets_window.keep_on_top();
+            if (have_vitals) vitals_window.keep_on_top();
             if (have_shop) shop_window.keep_on_top();
             if (settings.overlay.hide_when_game_unfocused || settings.auras.hide_when_game_unfocused ||
                 settings.ping.hide_when_game_unfocused || settings.power.hide_when_game_unfocused ||
                 settings.pvp.hide_when_game_unfocused || settings.pets.hide_when_game_unfocused ||
+                settings.vitals.hide_when_game_unfocused ||
                 (settings.plugins.pets && settings.pets.shop_counts)) {
                 game_pids = capture::game_process_ids(settings.capture.game_process);
             }
@@ -900,6 +950,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                              (have_ping && ping_window.visible()) || (have_power && power_window.visible()) ||
                              (have_pvp && pvp_window.visible()) ||
                              (have_pets && pets_window.visible()) ||
+                             (have_vitals && vitals_window.visible()) ||
                              (have_shop && shop_window.visible()) || (have_app && app_window.visible());
         const auto budget = drawing ? kVisibleFrame : kHiddenFrame;
         const auto spent = Clock::now() - frame_start;
@@ -915,6 +966,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     app_window.destroy();
     shop_text.stop();
     shop_window.destroy();
+    vitals_window.destroy();
     pets_window.destroy();
     pvp_window.destroy();
     power_window.destroy();

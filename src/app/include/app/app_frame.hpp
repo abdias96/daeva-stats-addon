@@ -27,7 +27,7 @@ namespace aion2::app {
 /// The pets the Pets page lists.
 enum class PetFilter : uint8_t { All, InProgress, Maxed, NotStarted };
 
-enum class AppPage : uint8_t { Dashboard, Meter, Auras, Ping, Power, Pvp, Pets, Settings };
+enum class AppPage : uint8_t { Dashboard, Meter, Auras, Ping, Power, Pvp, Pets, Vitals, Settings };
 
 /// The Combat Meter page's tabs, in their order.
 enum class MeterTab : int { Damage, Healing, Taken, Buffs, Casts, Timeline, Deaths, Settings };
@@ -130,6 +130,7 @@ struct AppActions {
     bool reset_power_position{false};
     bool reset_pvp_position{false};
     bool reset_pets_position{false};
+    bool reset_vitals_position{false};
     /// Start the PvP session over: its tally and its feed (AppRuntime::request_pvp_reset).
     bool reset_pvp{false};
     OpenTarget open{OpenTarget::None};

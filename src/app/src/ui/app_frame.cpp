@@ -32,6 +32,7 @@ constexpr NavItem kNavItems[] = {
     {plugins::COMBAT_POWER.name, ICON_CROSSHAIR, AppPage::Power},
     {plugins::PVP.name, ICON_SKULL, AppPage::Pvp},
     {plugins::PETS.name, ICON_PAW, AppPage::Pets},
+    {plugins::VITALS.name, ICON_HEART, AppPage::Vitals},
     {"Settings", ICON_SETTINGS, AppPage::Settings},
 };
 
@@ -211,6 +212,7 @@ AppActions draw_app(const AppFrameInput& in, AppViewState& state) {
         case AppPage::Power: render_power_page(in, state, out); break;
         case AppPage::Pvp: render_pvp_page(in, state, out); break;
         case AppPage::Pets: render_pets_page(in, state, out); break;
+        case AppPage::Vitals: render_vitals_page(in, state, out); break;
         case AppPage::Settings: render_settings_page(in, state, out); break;
     }
     ImGui::EndChild();

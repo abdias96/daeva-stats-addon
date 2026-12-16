@@ -292,6 +292,28 @@ struct PetSettings {
     bool hide_when_empty{true};
 };
 
+/// The Vitals plugin's overlay.
+struct VitalsSettings {
+    /// Locked: click-through, and cannot be moved or resized.
+    bool locked{false};
+    float background_opacity{0.55f};
+    /// The whole overlay: kMinOverlayOpacity to 1.
+    float opacity{1.0f};
+    float scale{1.0f};
+    /// Screen position and size; x and y of -1 place it right of the PvP's default spot.
+    int x{-1};
+    int y{-1};
+    int width{280};
+    int height{290};
+    bool show_own{true};
+    bool show_target{true};
+    bool show_party{true};
+    /// As the meter overlay's, all three only while locked.
+    bool hide_when_game_unfocused{false};
+    bool show_in_dungeons_only{false};
+    bool hide_when_empty{false};
+};
+
 inline constexpr int kMinPetRows = 1;
 inline constexpr int kMaxPetRows = 10;
 
@@ -320,6 +342,11 @@ struct WindowSettings {
     /// The saved-fights list's width on the Combat Meter page, as its edge was last
     /// dragged, in pixels at 100% scaling; 0 fits it to the window.
     int fight_list_width{0};
+    /// An overlay being dragged sticks to the screen's edges and to the other overlays.
+    bool snap_overlays{true};
+    /// What every overlay's opacity is multiplied by out of combat (idle_fade):
+    /// kMinOverlayOpacity to 1, and 1 changes nothing.
+    float idle_opacity{1.0f};
 };
 
 /// The link to the player's Daeva Stats account (app::DaevaLink). Written by hand in
@@ -350,6 +377,7 @@ struct AppSettings {
     PowerSettings power;
     PvpSettings pvp;
     PetSettings pets;
+    VitalsSettings vitals;
     /// Spelled from aion2:: because GCC rejects a member named `meter` after an
     /// unqualified `meter::` in the same class ("changes meaning").
     aion2::meter::MeterSettings meter;
@@ -493,6 +521,23 @@ inline constexpr std::array<config::ConfigKey<PetSettings>, 14> kPetKeys{{
     config::field<PetSettings, &PetSettings::hide_when_empty>("hide_when_empty"),
 }};
 
+inline constexpr std::array<config::ConfigKey<VitalsSettings>, 14> kVitalsKeys{{
+    config::field<VitalsSettings, &VitalsSettings::locked>("locked"),
+    config::field<VitalsSettings, &VitalsSettings::background_opacity>("background_opacity"),
+    config::field<VitalsSettings, &VitalsSettings::opacity>("opacity"),
+    config::field<VitalsSettings, &VitalsSettings::scale>("scale"),
+    config::field<VitalsSettings, &VitalsSettings::x>("x"),
+    config::field<VitalsSettings, &VitalsSettings::y>("y"),
+    config::field<VitalsSettings, &VitalsSettings::width>("width"),
+    config::field<VitalsSettings, &VitalsSettings::height>("height"),
+    config::field<VitalsSettings, &VitalsSettings::show_own>("show_own"),
+    config::field<VitalsSettings, &VitalsSettings::show_target>("show_target"),
+    config::field<VitalsSettings, &VitalsSettings::show_party>("show_party"),
+    config::field<VitalsSettings, &VitalsSettings::hide_when_game_unfocused>("hide_when_game_unfocused"),
+    config::field<VitalsSettings, &VitalsSettings::show_in_dungeons_only>("show_in_dungeons_only"),
+    config::field<VitalsSettings, &VitalsSettings::hide_when_empty>("hide_when_empty"),
+}};
+
 /// The ping thresholds' range, in ms. The red one is never under the amber one.
 inline constexpr int kMinPingThreshold = 10;
 inline constexpr int kMaxPingThreshold = 1000;
@@ -511,7 +556,7 @@ inline constexpr std::array<config::ConfigKey<HistorySettings>, 1> kHistoryKeys{
     config::field<HistorySettings, &HistorySettings::max_fights>("max_fights"),
 }};
 
-inline constexpr std::array<config::ConfigKey<WindowSettings>, 9> kWindowKeys{{
+inline constexpr std::array<config::ConfigKey<WindowSettings>, 11> kWindowKeys{{
     config::field<WindowSettings, &WindowSettings::open_at_start>("open_window_at_start"),
     config::field<WindowSettings, &WindowSettings::close_to_tray>("close_to_tray"),
     config::field<WindowSettings, &WindowSettings::notifications>("notifications"),
@@ -521,6 +566,8 @@ inline constexpr std::array<config::ConfigKey<WindowSettings>, 9> kWindowKeys{{
     config::field<WindowSettings, &WindowSettings::width>("window_width"),
     config::field<WindowSettings, &WindowSettings::height>("window_height"),
     config::field<WindowSettings, &WindowSettings::fight_list_width>("fight_list_width"),
+    config::field<WindowSettings, &WindowSettings::snap_overlays>("snap_overlays"),
+    config::field<WindowSettings, &WindowSettings::idle_opacity>("idle_opacity"),
 }};
 
 /// Clamps every value a hand-edited file could put out of range.

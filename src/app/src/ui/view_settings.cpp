@@ -35,6 +35,18 @@ void window_card(const AppFrameInput& in, AppActions& out) {
     end_settings_card();
 }
 
+void overlays_card(const AppFrameInput& in, AppActions& out) {
+    begin_settings_card("##set_overlays", ICON_MONITOR, "ALL OVERLAYS", colors::Accent);
+    WindowSettings& w = in.settings->window;
+    setting_switch("Snap while dragging",
+                   "An overlay sticks to the screen's edges and to the other overlays. Hold Shift to move it freely.",
+                   &w.snap_overlays, out);
+    setting_slider("Opacity out of combat",
+                   "Every locked overlay but Pets fades to this share of its own opacity once a fight is over.",
+                   &w.idle_opacity, kMinOverlayOpacity, 1.0f, 1.0f, "%.2fx", out);
+    end_settings_card();
+}
+
 void capture_card(const AppFrameInput& in, AppActions& out) {
     begin_settings_card("##set_capture", ICON_ACTIVITY, "CAPTURE", colors::Violet);
     pill("Applies after a restart", colors::WarningLight);
@@ -334,6 +346,7 @@ void render_settings_page(const AppFrameInput& in, AppViewState&, AppActions& ou
         {[&] { daeva_card(in, out); }},
         {[&] { events_card(in, out); }},
         {[&] { window_card(in, out); }},
+        {[&] { overlays_card(in, out); }},
         {[&] { capture_card(in, out); }},
         {[&] { hotkeys_card(); }},
         {[&] {

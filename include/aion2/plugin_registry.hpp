@@ -15,6 +15,7 @@ enum class PluginId : uint8_t {
     CombatPower,
     Pvp,
     Pets,
+    Vitals,
 };
 
 struct PluginDescriptor {
@@ -76,11 +77,19 @@ inline constexpr PluginDescriptor PETS{
     true,
 };
 
+inline constexpr PluginDescriptor VITALS{
+    PluginId::Vitals,
+    "Vitals",
+    "Your HP, MP, stamina and flight, your target's HP, distance and who it is on, and your party's HP",
+    "vitals",
+    false,
+};
+
 /// Key of every plugin's master switch in its config section.
 inline constexpr const char* MASTER_SWITCH_KEY = "plugin_enabled";
 
 /// Every plugin, in the order the app lists them.
-inline constexpr std::array ALL{COMBAT_METER, AURAS, PING, COMBAT_POWER, PVP, PETS};
+inline constexpr std::array ALL{COMBAT_METER, AURAS, PING, COMBAT_POWER, PVP, PETS, VITALS};
 
 /// Which plugins are switched on: the settings' master switches, and what the
 /// pipeline feeds.
@@ -91,6 +100,7 @@ struct PluginSwitches {
     bool combat_power{COMBAT_POWER.enabled_by_default};
     bool pvp{PVP.enabled_by_default};
     bool pets{PETS.enabled_by_default};
+    bool vitals{VITALS.enabled_by_default};
 
     [[nodiscard]] constexpr bool enabled(PluginId id) const noexcept {
         switch (id) {
@@ -100,6 +110,7 @@ struct PluginSwitches {
             case PluginId::CombatPower: return combat_power;
             case PluginId::Pvp: return pvp;
             case PluginId::Pets: return pets;
+            case PluginId::Vitals: return vitals;
         }
         return false;
     }
@@ -111,6 +122,7 @@ struct PluginSwitches {
             case PluginId::CombatPower: combat_power = on; break;
             case PluginId::Pvp: pvp = on; break;
             case PluginId::Pets: pets = on; break;
+            case PluginId::Vitals: vitals = on; break;
         }
     }
 
@@ -118,7 +130,7 @@ struct PluginSwitches {
 };
 
 /// Every plugin on: the replay tool's and the tests' pipeline.
-inline constexpr PluginSwitches ALL_ON{true, true, true, true, true, true};
+inline constexpr PluginSwitches ALL_ON{true, true, true, true, true, true, true};
 
 /// The descriptor for `id`.
 [[nodiscard]] constexpr const PluginDescriptor& find(PluginId id) noexcept {

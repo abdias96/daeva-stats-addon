@@ -31,7 +31,18 @@ struct OverlayConditions {
     bool pvp_fought_on_map{false};
     /// The pets overlay has no row to draw (PetLayout::rows), for its hide_when_empty.
     bool pets_empty{false};
+    /// The vitals overlay has no figure to draw (vitals_empty), for its hide_when_empty.
+    bool vitals_empty{false};
 };
+
+/// How long after a fight the overlays stay at their full opacity.
+inline constexpr double kIdleAfterSeconds = 5.0;
+
+/// The opacity an overlay is drawn at: its own, times the window settings'
+/// idle_opacity out of combat, never under kMinOverlayOpacity. An unlocked overlay is
+/// being placed, so it keeps its own.
+[[nodiscard]] float idle_fade(const AppSettings& settings, float opacity, bool locked,
+                              const OverlayConditions& now) noexcept;
 
 /// Whether the game counts as in front, for hide_when_game_unfocused, from process
 /// ids alone (no handle is opened to find them).
@@ -75,5 +86,9 @@ struct OverlayConditions {
 /// Whether the pets overlay shows now: the Pets plugin's master switch first, then,
 /// while it is locked, its own hide_when_game_unfocused and hide_when_empty.
 [[nodiscard]] bool pets_shown(const AppSettings& settings, const OverlayConditions& now) noexcept;
+
+/// Whether the vitals overlay shows now: the Vitals plugin's master switch first, then,
+/// while locked, its own three conditions.
+[[nodiscard]] bool vitals_shown(const AppSettings& settings, const OverlayConditions& now) noexcept;
 
 } // namespace aion2::app

@@ -59,6 +59,8 @@ void usage() {
                  "  --enemies         each player the Combat Power plugin takes for an enemy, as\n"
                  "                    they become one and stop: by side, fought or faction (and\n"
                  "                    on an open map, war mode)\n"
+                 "  --vitals          the Vitals plugin's target and the local player's own\n"
+                 "                    figures, once a second while there is a target\n"
                  "  --pvp             the PvP plugin's kills, deaths and assists, what each earned\n"
                  "                    or cost, and the session's tally\n"
                  "  --opcodes         count, body sizes and parse failures per opcode\n"
@@ -126,6 +128,8 @@ bool parse_args(int argc, char** argv, Options& opt) {
             opt.report.ping = true;
         } else if (arg == "--enemies") {
             opt.report.enemies = true;
+        } else if (arg == "--vitals") {
+            opt.report.vitals = true;
         } else if (arg == "--pvp") {
             opt.report.pvp = true;
         } else if (arg == "--opcodes") {

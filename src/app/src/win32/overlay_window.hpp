@@ -15,6 +15,7 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 struct ImGuiContext;
 struct ImDrawList;
@@ -30,7 +31,7 @@ enum class Hotkey : int {
 };
 
 /// Where an overlay window starts, and how: from OverlaySettings, AuraSettings,
-/// PingSettings, PowerSettings, PvpSettings or PetSettings.
+/// PingSettings, PowerSettings, PvpSettings, PetSettings or VitalsSettings.
 struct OverlayPlacement {
     bool locked{false};
     bool visible{true};
@@ -59,6 +60,7 @@ struct OverlayPlacement {
 /// Under the ping overlay's default spot. The PvP plugin's switch is its only one.
 [[nodiscard]] OverlayPlacement placement_of(const PvpSettings& s, bool plugin_enabled);
 [[nodiscard]] OverlayPlacement placement_of(const PetSettings& s, bool plugin_enabled);
+[[nodiscard]] OverlayPlacement placement_of(const VitalsSettings& s, bool plugin_enabled);
 
 /**
  * @brief A transparent, always-on-top, non-activating window for the meter.
@@ -114,6 +116,9 @@ public:
     /// finished frame to `opacity` (the settings' whole-overlay opacity).
     OverlayActions render(float scale, float opacity, const std::function<OverlayActions(float scale)>& draw);
 
+    /// Whether a drag sticks to edges (WindowSettings::snap_overlays). One for all.
+    static void set_snapping(bool on) noexcept { s_snapping = on; }
+
     std::function<void(Hotkey)> on_hotkey;
     /// The user finished moving or resizing the window.
     std::function<void()> on_geometry_changed;
@@ -128,6 +133,12 @@ private:
     static void fade_callback(const ImDrawList* list, const ImDrawCmd* cmd);
     void rebuild_fonts(float scale);
     void register_hotkeys();
+    /// WM_MOVING: puts `rect` where snap_to_edges says.
+    void snap_drag(RECT& rect) const;
+
+    /// Every overlay with a window, to stick to; the UI thread's alone.
+    static inline std::vector<OverlayWindow*> s_windows;
+    static inline bool s_snapping{true};
 
     HWND m_hwnd{nullptr};
     ImGuiContext* m_imgui{nullptr};
@@ -139,6 +150,10 @@ private:
     Microsoft::WRL::ComPtr<ID3D11BlendState> m_fade_blend;
     /// The frame being drawn's opacity, for fade_callback.
     float m_fade{1.0f};
+    /// The cursor's offset from the window's corner when the drag began.
+    POINT m_grab{0, 0};
+    /// cover() placed it: it lies over the game, and nothing sticks to it.
+    bool m_covers{false};
     bool m_locked{false};
     bool m_visible{true};
     bool m_hotkeys{false};

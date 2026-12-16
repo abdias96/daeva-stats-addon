@@ -75,6 +75,12 @@ inline constexpr uint16_t AbyssPoints = 0xABFF;
 inline constexpr uint16_t PetList = 0x0090;
 /// Souls the local player just got for one pet.
 inline constexpr uint16_t PetSouls = 0x0D90;
+/// An NPC turned to someone: the NPC, its target, 01.
+inline constexpr uint16_t TargetSet = 0x3836;
+/// An NPC has no target any more: the NPC alone.
+inline constexpr uint16_t TargetCleared = 0x3B36;
+/// A party member's HP and MP. Layout from AGENTS.md's one sighting.
+inline constexpr uint16_t PartyVitals = 0x1B92;
 /// Layout not known yet: kept raw for the replay tool's --unknown dump.
 inline constexpr uint16_t RemainingHp = 0x008D;
 inline constexpr uint16_t PartyRoster = 0x0297;
@@ -119,6 +125,9 @@ inline constexpr uint16_t Bundle = 0xFFFF;
         case opcode::AbyssPoints: return "abyss_points";
         case opcode::PetList: return "pet_list";
         case opcode::PetSouls: return "pet_souls";
+        case opcode::TargetSet: return "target_set";
+        case opcode::TargetCleared: return "target_cleared";
+        case opcode::PartyVitals: return "party_vitals";
         case opcode::RemainingHp: return "remaining_hp";
         case opcode::PartyRoster: return "party_roster";
         case opcode::Bundle: return "bundle";

@@ -1,6 +1,7 @@
 #include "overlay_window.hpp"
 
 #include "app/overlay_chrome.hpp"
+#include "app/overlay_snap.hpp"
 #include "common/os/logger.hpp"
 
 #include <dwmapi.h>
@@ -23,6 +24,8 @@ namespace {
 
 constexpr const wchar_t* kWindowClass = L"DaevaStatsOverlay";
 constexpr int kMinWidth = 160;
+/// How near an edge a dragged overlay sticks, at 100% scaling.
+constexpr float kSnapReach = 12.0f;
 constexpr int kMinHeight = 90;
 /// The aura overlay's default spot: under the meter overlay's default one.
 constexpr int kAuraDefaultY = 440;
@@ -36,6 +39,9 @@ constexpr int kPvpDefaultX = 490;
 constexpr int kPvpDefaultY = 370;
 constexpr int kPetsDefaultX = 490;
 constexpr int kPetsDefaultY = 650;
+/// The vitals overlay's: right of the PvP and pets overlays' default ones.
+constexpr int kVitalsDefaultX = 870;
+constexpr int kVitalsDefaultY = 370;
 
 /// A font file of Windows' own, or nothing where it is missing.
 std::string windows_font(const char* file) {
@@ -155,6 +161,20 @@ OverlayPlacement placement_of(const PetSettings& s, bool plugin_enabled) {
     return p;
 }
 
+OverlayPlacement placement_of(const VitalsSettings& s, bool plugin_enabled) {
+    OverlayPlacement p;
+    p.locked = s.locked;
+    p.visible = plugin_enabled;
+    p.scale = s.scale;
+    p.x = s.x;
+    p.y = s.y;
+    p.width = s.width;
+    p.height = s.height;
+    p.default_x = kVitalsDefaultX;
+    p.default_y = kVitalsDefaultY;
+    return p;
+}
+
 OverlayWindow::~OverlayWindow() { destroy(); }
 
 bool OverlayWindow::create(const OverlayPlacement& placement, const wchar_t* title, bool hotkeys,
@@ -183,6 +203,7 @@ bool OverlayWindow::create(const OverlayPlacement& placement, const wchar_t* tit
         error = "cannot create the overlay window";
         return false;
     }
+    s_windows.push_back(this);
 
     // Full layer alpha, then let DWM use the swap chain's per-pixel alpha.
     SetLayeredWindowAttributes(m_hwnd, RGB(0, 0, 0), 255, LWA_ALPHA);
@@ -212,6 +233,7 @@ bool OverlayWindow::create(const OverlayPlacement& placement, const wchar_t* tit
 }
 
 void OverlayWindow::destroy() {
+    std::erase(s_windows, this);
     if (m_imgui != nullptr) {
         ImGuiContext* previous = ImGui::GetCurrentContext();
         ImGui::SetCurrentContext(m_imgui);
@@ -370,7 +392,35 @@ RECT OverlayWindow::screen_rect() const {
     return r;
 }
 
+void OverlayWindow::snap_drag(RECT& rect) const {
+    // From the cursor, not from `rect`: Windows moves the rectangle it was last given,
+    // so a small drag off an edge would be pulled back forever.
+    POINT cursor{};
+    if (!GetCursorPos(&cursor)) return;
+    const LONG width = rect.right - rect.left;
+    const LONG height = rect.bottom - rect.top;
+    const SnapRect free{cursor.x - m_grab.x, cursor.y - m_grab.y, cursor.x - m_grab.x + width,
+                        cursor.y - m_grab.y + height};
+    SnapRect to = free;
+    MONITORINFO monitor{};
+    monitor.cbSize = sizeof(monitor);
+    const bool held = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+    if (s_snapping && !held && GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST), &monitor)) {
+        std::vector<SnapRect> others;
+        for (const OverlayWindow* w : s_windows) {
+            if (w == this || !w->m_visible || w->m_covers) continue;
+            const RECT r = w->screen_rect();
+            others.push_back({r.left, r.top, r.right, r.bottom});
+        }
+        const RECT& m = monitor.rcMonitor;
+        to = snap_to_edges(free, {m.left, m.top, m.right, m.bottom}, others,
+                           static_cast<int>(kSnapReach * dpi_scale()));
+    }
+    rect = RECT{to.left, to.top, to.right, to.bottom};
+}
+
 void OverlayWindow::cover(const RECT& area) {
+    m_covers = true;
     if (m_hwnd == nullptr) return;
     if (const RECT now = screen_rect(); EqualRect(&now, &area)) return;
     SetWindowPos(m_hwnd, nullptr, area.left, area.top, area.right - area.left, area.bottom - area.top,
@@ -460,6 +510,16 @@ LRESULT OverlayWindow::handle_message(HWND hwnd, UINT msg, WPARAM wparam, LPARAM
                 m_resize_height = HIWORD(lparam);
             }
             return 0;
+        case WM_ENTERSIZEMOVE: {
+            const RECT r = screen_rect();
+            GetCursorPos(&m_grab);
+            m_grab.x -= r.left;
+            m_grab.y -= r.top;
+            return 0;
+        }
+        case WM_MOVING:
+            snap_drag(*reinterpret_cast<RECT*>(lparam));
+            return TRUE;
         case WM_EXITSIZEMOVE:
             if (on_geometry_changed) on_geometry_changed();
             return 0;

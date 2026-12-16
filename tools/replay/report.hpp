@@ -8,6 +8,7 @@
 #include "pipeline/pipeline.hpp"
 #include "pipeline/stream_demux.hpp"
 #include "pvp/pvp_plugin.hpp"
+#include "vitals/vitals_plugin.hpp"
 #include "protocol/events.hpp"
 #include "protocol/frame_decoder.hpp"
 #include "protocol/packet_parser.hpp"
@@ -43,6 +44,8 @@ struct ReportOptions {
     /// Each player the Combat Power plugin takes for an enemy, as they become one and
     /// stop being one, and why: their side, a fight, their faction.
     bool enemies{false};
+    /// The Vitals plugin's target and own figures, once a second with a target.
+    bool vitals{false};
     /// The PvP plugin's kills, deaths and assists, with their points, and its totals.
     bool pvp{false};
     /// The effects and skills no table names, counted.
@@ -125,6 +128,8 @@ private:
     /// Feeds the Combat Power plugin and prints who became or stopped being an
     /// enemy (--enemies).
     void note_enemies(const proto::ParsedEvent& event);
+    /// Feeds the Vitals plugin and prints what it holds (--vitals).
+    void note_vitals(const proto::ParsedEvent& event);
     void note_unnamed(const proto::ParsedEvent& event, const meter::CombatantRegistry& registry);
     [[nodiscard]] double rel(Micros ts) const;
     [[nodiscard]] std::string who(uint32_t id, const meter::CombatantRegistry& registry) const;
@@ -148,6 +153,8 @@ private:
     /// --enemies: the plugin as the app runs it, who it took for an enemy after the
     /// last event, and each player's side and faction as their last record said.
     combat_power::PowerPlugin m_power;
+    vitals::VitalsPlugin m_vitals;
+    Micros m_vitals_printed{0};
     std::map<uint32_t, combat_power::PowerRow> m_enemies;
     std::map<uint32_t, std::pair<uint8_t, uint8_t>> m_side_faction;
     /// Skill codes with no name, and how often they were used, hit or cast.

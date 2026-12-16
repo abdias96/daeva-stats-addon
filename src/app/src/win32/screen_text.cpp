@@ -6,6 +6,7 @@
 #include <roapi.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <set>
@@ -21,6 +22,10 @@ constexpr auto kIdle = 2000ms;
 constexpr auto kShop = 400ms;
 /// Below this height the picture is enlarged: the recognition misses small letters.
 constexpr int kSmallHeight = 1300;
+/// The sizes it is read at, one per reading. Each misses a few titles the others get,
+/// and those are kept from one reading to the next.
+constexpr std::array<float, 3> kSmallScales{1.75f, 1.25f, 2.0f};
+constexpr std::array<float, 3> kLargeScales{1.0f, 1.25f, 1.5f};
 /// Lines about souls or pets that go to the log, to see how the game words them.
 constexpr size_t kMaxLogged = 40;
 
@@ -39,10 +44,11 @@ bool client_area(HWND hwnd, RECT& area) {
     return area.right - area.left >= 320 && area.bottom - area.top >= 200;
 }
 
-bool take_picture(const RECT& area, const std::vector<RECT>& covered, int max_side, Picture& out) {
+bool take_picture(const RECT& area, const std::vector<RECT>& covered, int max_side, size_t turn,
+                  Picture& out) {
     const int from_w = area.right - area.left;
     const int from_h = area.bottom - area.top;
-    float scale = from_h < kSmallHeight ? 1.5f : 1.0f;
+    float scale = (from_h < kSmallHeight ? kSmallScales : kLargeScales)[turn % kSmallScales.size()];
     scale = std::min(scale, static_cast<float>(max_side) / static_cast<float>(std::max(from_w, from_h)));
     const int w = static_cast<int>(static_cast<float>(from_w) * scale);
     const int h = static_cast<int>(static_cast<float>(from_h) * scale);
@@ -153,6 +159,7 @@ void ScreenText::run() {
         TextRecognizer recognizer;
         std::string error;
         std::set<std::string> logged;
+        size_t turn = 0;
         const bool ready = recognizer.create(error);
         if (!ready) {
             os::Logger::warn(error);
@@ -172,7 +179,7 @@ void ScreenText::run() {
             ShopReading next;
             Picture picture;
             std::vector<TextLine> lines;
-            if (client_area(game, next.area) && take_picture(next.area, covered, recognizer.max_side(), picture) &&
+            if (client_area(game, next.area) && take_picture(next.area, covered, recognizer.max_side(), turn++, picture) &&
                 recognizer.read(picture.gray, picture.width, picture.height, lines, error)) {
                 next.rows = find_shop_rows(lines);
                 for (ShopMatch& row : next.rows) {

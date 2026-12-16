@@ -3,6 +3,7 @@
 #include "app/app_settings.hpp"
 #include "capture/packet_source.hpp"
 #include "capture/pcapng_writer.hpp"
+#include "capture/session_recorder.hpp"
 #include "common/bounded_queue.hpp"
 #include "common/micros.hpp"
 #include "common/snapshot_slot.hpp"
@@ -77,6 +78,11 @@ public:
     void request_keep_fights(std::vector<std::string> files, bool kept);
     /// Starts or stops writing everything captured to a pcapng in captures_dir().
     void request_recording(bool on) noexcept { m_recording_request = on ? 1 : 0; }
+    /// Keeps every session's traffic in captures_dir(), up to `max_gb`, apart from
+    /// request_recording(). Off until called: a replay must not record itself.
+    void set_keep_sessions(bool on, int max_gb) noexcept { m_keep_sessions_gb = on ? max_gb : 0; }
+    /// A session file is being written now.
+    [[nodiscard]] bool keeping_session() const noexcept { return m_keeping_session.load(); }
     [[nodiscard]] bool recording() const noexcept { return m_recording.load(); }
     [[nodiscard]] std::string recording_path() const;
 
@@ -94,6 +100,8 @@ public:
 private:
     void run();
     void handle_recording(Micros now);
+    /// `pkt` to the recordings under way; nullptr on a quiet pass.
+    void record(const capture::OwnedPacket* pkt, Micros now);
     void save_finished();
     /// Engine thread: settings from update_settings(), a clear request, and the
     /// saved fights to delete or keep.
@@ -117,10 +125,14 @@ private:
     /// -1 none, 0 stop, 1 start.
     std::atomic<int> m_recording_request{-1};
     std::atomic<bool> m_recording{false};
+    /// 0 when sessions are not kept.
+    std::atomic<int> m_keep_sessions_gb{0};
+    std::atomic<bool> m_keeping_session{false};
 
     // Engine thread only.
     pipeline::Pipeline m_pipeline;
     capture::PcapngFileWriter m_recorder;
+    capture::SessionRecorder m_sessions;
     meter::HistoryStore m_store;
 
     mutable std::mutex m_mutex;

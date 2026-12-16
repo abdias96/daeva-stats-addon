@@ -24,7 +24,15 @@ struct CaptureSettings {
     std::string game_process{"Aion2.exe"};
     /// Watch other TCP flows for the game's heartbeat (ping reducers, VPNs).
     bool detect_relays{true};
+    /// Keep the game's traffic on this PC from the first packet, without Record: a
+    /// file per session (capture::SessionRecorder). Never uploaded.
+    bool keep_sessions{true};
+    /// Disk those files may take together, in GB; the oldest go first.
+    int keep_sessions_gb{10};
 };
+
+inline constexpr int kMinSessionsGb = 1;
+inline constexpr int kMaxSessionsGb = 200;
 
 /// The least a whole overlay's opacity goes to: under it, an unlocked overlay is too
 /// faint to be found and dragged back.
@@ -314,9 +322,11 @@ struct AppSettings {
     EventSettings events;
 };
 
-inline constexpr std::array<config::ConfigKey<CaptureSettings>, 2> kCaptureKeys{{
+inline constexpr std::array<config::ConfigKey<CaptureSettings>, 4> kCaptureKeys{{
     config::field<CaptureSettings, &CaptureSettings::server_port>("server_port"),
     config::field<CaptureSettings, &CaptureSettings::detect_relays>("detect_relays"),
+    config::field<CaptureSettings, &CaptureSettings::keep_sessions>("keep_sessions"),
+    config::field<CaptureSettings, &CaptureSettings::keep_sessions_gb>("keep_sessions_gb"),
 }};
 
 inline constexpr std::array<config::ConfigKey<OverlaySettings>, 28> kOverlayKeys{{

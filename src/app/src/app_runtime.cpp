@@ -27,6 +27,7 @@ AppRuntime::AppRuntime(AppSettings settings, std::filesystem::path data_dir)
     : m_settings(std::move(settings)),
       m_data_dir(std::move(data_dir)),
       m_pipeline(pipeline_options(m_settings)),
+      m_sessions(m_data_dir / "captures", {}),
       m_store(m_data_dir / "history") {
     m_history = m_store.load_index();
     m_history_revision = 1;
@@ -97,8 +98,8 @@ void AppRuntime::run() {
 
         // Before the packet, so a recording started now includes it.
         handle_recording(now);
+        record(pkt ? &*pkt : nullptr, now);
         if (pkt) {
-            if (m_recorder.is_open()) m_recorder.write(pkt->link_type, pkt->ts, pkt->data);
             // The counter offset before the packet, not only at the tick: a pong in
             // the first packets would otherwise read as a replay's, with no counter.
             m_pipeline.set_counter_offset(m_source->counter_offset());
@@ -134,13 +135,15 @@ void AppRuntime::run() {
     // after the kill, and any fight for its idle wait. What is still queued goes in
     // first; the queue is closed, so that is all there is.
     while (auto pkt = m_queue.pop_for(std::chrono::milliseconds(0))) {
-        if (m_recorder.is_open()) m_recorder.write(pkt->link_type, pkt->ts, pkt->data);
+        record(&*pkt, pkt->ts);
         m_pipeline.on_packet(pkt->link_type, pkt->data, pkt->ts);
         last_packet = std::max(last_packet, pkt->ts);
     }
     m_pipeline.end_fight(meter::EndReason::Manual, last_packet);
     save_finished();
     if (m_recorder.is_open()) m_recorder.close();
+    m_sessions.close();
+    m_keeping_session = false;
 }
 
 void AppRuntime::publish(Micros now) {
@@ -148,6 +151,20 @@ void AppRuntime::publish(Micros now) {
     const std::string status = m_source->status();
     std::lock_guard<std::mutex> lock(m_mutex);
     m_status = status;
+}
+
+void AppRuntime::record(const capture::OwnedPacket* pkt, Micros now) {
+    if (pkt != nullptr && m_recorder.is_open()) m_recorder.write(pkt->link_type, pkt->ts, pkt->data);
+    const int max_gb = m_keep_sessions_gb.load();
+    if (max_gb <= 0) {
+        m_sessions.close();
+    } else if (pkt != nullptr) {
+        m_sessions.set_max_total(static_cast<uint64_t>(max_gb) << 30);
+        m_sessions.write(pkt->link_type, pkt->ts, pkt->data);
+    } else {
+        m_sessions.tick(now);
+    }
+    m_keeping_session = m_sessions.is_open();
 }
 
 void AppRuntime::handle_recording(Micros now) {

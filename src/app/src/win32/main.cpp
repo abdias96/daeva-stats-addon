@@ -155,6 +155,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         npcap.game_process = settings.capture.game_process;
         source = std::make_unique<capture::NpcapSource>(npcap);
     }
+    // A replay is a recording already.
+    const auto apply_keep_sessions = [&] {
+        if (!cl.replay) runtime.set_keep_sessions(settings.capture.keep_sessions, settings.capture.keep_sessions_gb);
+    };
+    apply_keep_sessions();
     std::string capture_error;
     const bool capturing = runtime.start(std::move(source), capture_error);
 
@@ -458,6 +463,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             input.source_status = runtime.source_status();
             input.recording = runtime.recording();
             input.recording_path = runtime.recording_path();
+            input.keeping_session = runtime.keeping_session();
             input.settings = &settings;
             input.start_with_windows = start_with_windows;
             input.data_dir = data_utf8;
@@ -465,6 +471,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             if (daeva) input.daeva = daeva->status();
             const app::AppActions actions = app_window.render(input, app_view);
 
+            if (actions.save_settings) apply_keep_sessions();
             if (actions.overlay_changed) apply_overlay();
             if (actions.engine_changed) runtime.update_settings(settings.meter, settings.history, settings.plugins);
             if (actions.save_settings) {

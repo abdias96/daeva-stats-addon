@@ -1046,6 +1046,104 @@ TEST_CASE(AppRuntime, RecordingStartedFirstHoldsEveryPacket) {
     TEST_ASSERT_EQ(count_packets(runtime.recording_path()), count_packets(capture_file));
 }
 
+TEST_CASE(AppRuntime, KeepsTheSessionWithoutBeingAsked) {
+    ScratchDir dir("aion2_test_runtime_keep");
+    const auto session = test::synthetic::boss_session();
+    const auto capture_file = dir.path / "in.pcapng";
+    {
+        std::ofstream out(capture_file, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(session.pcapng.data()),
+                  static_cast<std::streamsize>(session.pcapng.size()));
+    }
+    AppRuntime runtime(AppSettings{}, dir.path / "data");
+    runtime.set_keep_sessions(true, 1);
+    std::string error;
+    TEST_ASSERT(runtime.start(std::make_unique<capture::FileSource>(capture_file, 0.0), error));
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (std::chrono::steady_clock::now() < deadline && !runtime.source_finished()) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    runtime.stop();
+    TEST_ASSERT_FALSE(runtime.recording());
+    size_t packets = 0;
+    for (const auto& f : std::filesystem::directory_iterator(runtime.captures_dir())) packets += count_packets(f.path());
+    TEST_ASSERT_EQ(packets, count_packets(capture_file));
+}
+
+TEST_CASE(SessionRecorder, SplitsBySizeHourAndSilenceAndLosesNothing) {
+    ScratchDir dir("aion2_test_sessions");
+    capture::SessionRecorderOptions o;
+    o.min_free_bytes = 0;
+    o.max_file_bytes = 4000;
+    capture::SessionRecorder rec(dir.path, o);
+    const std::vector<uint8_t> data(1000, 7);
+    const auto files = [&] {
+        size_t n = 0;
+        for (const auto& f : std::filesystem::directory_iterator(dir.path)) n += f.is_regular_file() ? 1 : 0;
+        return n;
+    };
+    const Micros t0 = 1'780'000'000 * kMicrosPerSecond;
+    // Four packets fill a file; the next two open a second in the same second.
+    for (int i = 0; i < 6; ++i) rec.write(1, t0 + i, data);
+    TEST_ASSERT_EQ(files(), size_t{2});
+    rec.tick(t0 + 60 * kMicrosPerSecond);
+    TEST_ASSERT(rec.is_open());
+    rec.tick(t0 + 121 * kMicrosPerSecond);
+    TEST_ASSERT_FALSE(rec.is_open());
+    rec.write(1, t0 + 200 * kMicrosPerSecond, data);
+    TEST_ASSERT_EQ(files(), size_t{3});
+    for (int s = 260; s <= 3860; s += 100) {
+        if (s % 1000 == 260) rec.write(1, t0 + s * kMicrosPerSecond, data);
+    }
+    rec.close();
+    size_t packets = 0;
+    for (const auto& f : std::filesystem::directory_iterator(dir.path)) packets += count_packets(f.path());
+    TEST_ASSERT_EQ(packets, size_t{11});
+}
+
+TEST_CASE(SessionRecorder, StartsANewFileEveryHour) {
+    ScratchDir dir("aion2_test_sessions_hour");
+    capture::SessionRecorderOptions o;
+    o.min_free_bytes = 0;
+    capture::SessionRecorder rec(dir.path, o);
+    const std::vector<uint8_t> data(10, 7);
+    const Micros t0 = 1'780'000'000 * kMicrosPerSecond;
+    for (int s = 0; s <= 3660; s += 60) rec.write(1, t0 + s * kMicrosPerSecond, data);
+    rec.close();
+    size_t files = 0;
+    for (const auto& f : std::filesystem::directory_iterator(dir.path)) files += f.is_regular_file() ? 1 : 0;
+    TEST_ASSERT_EQ(files, size_t{2});
+}
+
+TEST_CASE(SessionRecorder, DeletesOnlyItsOwnOldestFiles) {
+    ScratchDir dir("aion2_test_sessions_prune");
+    const auto manual = dir.path / "aion2-20260101-000000Z.pcapng";
+    const auto note = dir.path / "auto-notes.txt";
+    std::ofstream(manual) << std::string(9000, 'x');
+    std::ofstream(note) << std::string(9000, 'x');
+    capture::SessionRecorderOptions o;
+    o.min_free_bytes = 0;
+    o.max_file_bytes = 2000;
+    o.max_total_bytes = 8000;
+    capture::SessionRecorder rec(dir.path, o);
+    const std::vector<uint8_t> data(1000, 7);
+    const Micros t0 = 1'780'000'000 * kMicrosPerSecond;
+    for (int i = 0; i < 40; ++i) rec.write(1, t0 + i * kMicrosPerSecond, data);
+    rec.close();
+    TEST_ASSERT(std::filesystem::exists(manual));
+    TEST_ASSERT(std::filesystem::exists(note));
+    uint64_t total = 0;
+    bool first_gone = true;
+    for (const auto& f : std::filesystem::directory_iterator(dir.path)) {
+        if (f.path().extension() != ".pcapng" || f.path() == manual) continue;
+        total += f.file_size();
+        if (f.path().filename().string().find(common::utc_file_stamp(t0)) != std::string::npos) first_gone = false;
+    }
+    TEST_ASSERT(first_gone);
+    TEST_ASSERT(total > 0);
+    TEST_ASSERT(total <= 9500);
+}
+
 TEST_CASE(AppRuntime, StopsTheEngineBeforeTheSource) {
     ScratchDir dir("aion2_test_runtime_stop");
     AppRuntime runtime(AppSettings{}, dir.path / "data");

@@ -81,6 +81,8 @@ struct AppFrameInput {
     std::string source_status;
     bool recording{false};
     std::string recording_path;
+    /// The game's traffic is going to a session file (CaptureSettings::keep_sessions).
+    bool keeping_session{false};
     /// Edited in place by the settings pages; AppActions says what changed.
     AppSettings* settings{nullptr};
     bool start_with_windows{false};

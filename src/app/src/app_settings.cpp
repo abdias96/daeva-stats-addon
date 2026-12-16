@@ -118,6 +118,7 @@ const std::vector<uint32_t>& pins_for(const AuraSettings& settings, game::AionCl
 
 void sanitize(AppSettings& s) {
     s.capture.server_port = std::clamp(s.capture.server_port, 1, 65535);
+    s.capture.keep_sessions_gb = std::clamp(s.capture.keep_sessions_gb, kMinSessionsGb, kMaxSessionsGb);
     if (!plausible_exe_name(s.capture.game_process)) s.capture.game_process = CaptureSettings{}.game_process;
     if (!plausible_daeva_code(s.daeva.code)) s.daeva.code.clear();
     s.events.lead_min = std::clamp(s.events.lead_min, kMinEventLead, kMaxEventLead);

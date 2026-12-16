@@ -215,6 +215,8 @@ Worked out from the clock alone: nothing is read from the game or asked of a ser
 | `server_port` | `13328` | Target game server TCP port. |
 | `game_process` | `Aion2.exe` | Game executable name used to locate the active connection in the TCP table. |
 | `detect_relays` | `true` | Automatically detect and capture secondary TCP flows carrying game heartbeats (e.g. ping reducers and VPNs). |
+| `keep_sessions` | `true` | Keep the game's traffic on this PC from the first packet, as `captures/auto-*.pcapng`: a new file per session, every hour and every 256 MB. Never uploaded. |
+| `keep_sessions_gb` | `10` | Disk those files may take together (1 to 200). The oldest are deleted first. |
 
 ### Plugin Settings
 Each plugin's configuration options are stored in their respective sections and documented in their own guides:

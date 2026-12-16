@@ -130,15 +130,32 @@ void capture_card(const AppFrameInput& in) {
 void recording_card(const AppFrameInput& in, AppActions& out) {
     begin_settings_card("##dash_rec", ICON_DOWNLOAD, "RECORDING", colors::Danger);
     ImGui::PushTextWrapPos(0.0f);
+    const bool automatic = in.settings != nullptr && in.settings->capture.keep_sessions;
     if (in.recording) {
         text_colored_u32(colors::DangerLight, "Recording to %s", in.recording_path.c_str());
+    } else if (automatic) {
+        if (in.keeping_session) {
+            text_colored_u32(colors::Success, "Saving this session");
+        } else {
+            text_muted("Starts by itself when the game connects.");
+        }
     } else {
         text_muted("Saves the game's traffic to a .pcapng, for aion2meter-replay and for fixing the decoder.");
     }
     text_dim("Recordings hold character names: share them with care.");
     ImGui::PopTextWrapPos();
     ImGui::Dummy(ImVec2(0.0f, m(4.0f)));
-    if (button(in.recording ? ICON_CIRCLE_X "  Stop recording" : ICON_PLAY "  Record",
+    if (in.settings != nullptr) {
+        CaptureSettings& c = in.settings->capture;
+        setting_switch("Record every session", "A new file per session, and every hour or 256 MB. They stay on this PC.",
+                       &c.keep_sessions, out);
+        if (c.keep_sessions) {
+            setting_slider("Disk limit", "The oldest session files are deleted first. Manual recordings are not.",
+                           &c.keep_sessions_gb, kMinSessionsGb, kMaxSessionsGb, CaptureSettings{}.keep_sessions_gb,
+                           "%d GB", out);
+        }
+    }
+    if (button(in.recording ? ICON_CIRCLE_X "  Stop recording" : ICON_PLAY "  Record by hand",
                in.recording ? ButtonKind::Danger : ButtonKind::Primary)) {
         out.toggle_recording = true;
     }

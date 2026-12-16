@@ -7,6 +7,9 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+
+#include <shellapi.h>
+#include <shlobj.h>
 #endif
 
 namespace aion2::os {
@@ -56,9 +59,35 @@ bool launch_detached(const std::filesystem::path& exe, const std::vector<std::st
     return true;
 }
 
+bool is_elevated() { return IsUserAnAdmin() != FALSE; }
+
+bool launch_elevated(const std::filesystem::path& exe, const std::vector<std::string>& args) {
+    std::wstring parameters;
+    for (const std::string& arg : args) {
+        if (!parameters.empty()) parameters += L' ';
+        parameters += quote_argument(to_wide(arg));
+    }
+    const std::wstring working_dir = exe.parent_path().native();
+    SHELLEXECUTEINFOW info{};
+    info.cbSize = sizeof(info);
+    info.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
+    info.lpVerb = L"runas";
+    info.lpFile = exe.c_str();
+    info.lpParameters = parameters.c_str();
+    info.lpDirectory = working_dir.empty() ? nullptr : working_dir.c_str();
+    info.nShow = SW_SHOWNORMAL;
+    return ShellExecuteExW(&info) != FALSE;
+}
+
 #else
 
 bool launch_detached(const std::filesystem::path&, const std::vector<std::string>&) {
+    return false;
+}
+
+bool is_elevated() { return true; }
+
+bool launch_elevated(const std::filesystem::path&, const std::vector<std::string>&) {
     return false;
 }
 

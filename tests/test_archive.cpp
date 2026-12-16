@@ -96,7 +96,7 @@ TEST_CASE(Zip, ListsAndExtractsEntries) {
     TEST_ASSERT_TRUE(zip.has_value());
     TEST_ASSERT_EQ(zip->entries().size(), size_t{3});
 
-    const ZipEntry* exe = zip->find("aion2-combat-meter.exe");
+    const ZipEntry* exe = zip->find("daeva-stats.exe");
     const ZipEntry* replay = zip->find("aion2meter-replay.exe");
     const ZipEntry* notes = zip->find("notes.txt");
     TEST_ASSERT_TRUE(exe != nullptr && replay != nullptr && notes != nullptr);
@@ -116,7 +116,7 @@ TEST_CASE(Zip, ListsAndExtractsEntries) {
 TEST_CASE(Zip, EntriesWithDataDescriptors) {
     const auto zip = ZipReader::open(kZipWithDescriptors);
     TEST_ASSERT_TRUE(zip.has_value());
-    const ZipEntry* exe = zip->find("aion2-combat-meter.exe");
+    const ZipEntry* exe = zip->find("daeva-stats.exe");
     TEST_ASSERT_TRUE(exe != nullptr);
     TEST_ASSERT_TRUE((exe->flags & 0x08) != 0);
     const auto data = zip->extract(*exe, 1 << 20);
@@ -128,7 +128,7 @@ TEST_CASE(Zip, RefusesAnEntryOverTheLimit) {
     const auto zip = ZipReader::open(kZipPlain);
     TEST_ASSERT_TRUE(zip.has_value());
     std::string error;
-    TEST_ASSERT_FALSE(zip->extract(*zip->find("aion2-combat-meter.exe"), 16, &error).has_value());
+    TEST_ASSERT_FALSE(zip->extract(*zip->find("daeva-stats.exe"), 16, &error).has_value());
     TEST_ASSERT_FALSE(error.empty());
 }
 

@@ -31,8 +31,8 @@ git push origin vX.Y.Z
 The `release` job in `.github/workflows/ci.yml` runs only on such a tag, after every
 other job has passed. It checks the tag (less its `v`) against `AION2_VERSION_STRING`,
 refuses one that disagrees, then publishes four assets with generated notes:
-- `aion2-combat-meter-windows-x64.zip`, what the updater installs;
-- `aion2-combat-meter-windows-x64-setup.exe`, the installer around the same exe
+- `daeva-stats-windows-x64.zip`, what the updater installs;
+- `daeva-stats-windows-x64-setup.exe`, the installer around the same exe
   (the `installer` job; The installer, below);
 - `aion2meter-replay.exe`, the replay tool, outside the zip and the updater;
 - `SHA256SUMS.txt` for the other three, taken in the release job, with bare file
@@ -46,13 +46,13 @@ gh release view vX.Y.Z --json isDraft,isPrerelease,assets --jq '{isDraft, isPrer
 ```
 
 - `isDraft` and `isPrerelease` are false.
-- `aion2-combat-meter-windows-x64.zip` has a `sha256:` digest.
-- `aion2-combat-meter-windows-x64-setup.exe` is there.
+- `daeva-stats-windows-x64.zip` has a `sha256:` digest.
+- `daeva-stats-windows-x64-setup.exe` is there.
 
 Then, without credentials, what an installed copy sees:
 
 ```bash
-curl -s https://api.github.com/repos/mgauna-ar/aion2-combat-meter/releases/latest | jq '{tag_name, draft, prerelease, assets: [.assets[] | {name, browser_download_url, digest}]}'
+curl -s https://api.github.com/repos/abdias96/daeva-stats-addon/releases/latest | jq '{tag_name, draft, prerelease, assets: [.assets[] | {name, browser_download_url, digest}]}'
 ```
 
 A 404 means the repository is private, or nothing is published: no copy can see the
@@ -68,10 +68,10 @@ for exactly what they were built to find:
 
 - **The tag** is `vMAJOR.MINOR.PATCH`, and the release is published, neither a draft
   nor a prerelease: `releases/latest` skips both, so a prerelease reaches no one.
-- **The asset** is named `aion2-combat-meter-windows-x64.zip`, CPack's
+- **The asset** is named `daeva-stats-windows-x64.zip`, CPack's
   `CPACK_PACKAGE_FILE_NAME`, and is attached to this repository's release, so its URL
-  lies under `https://github.com/mgauna-ar/aion2-combat-meter/releases/download/`.
-- **The exe** `aion2-combat-meter.exe` sits at the archive's root
+  lies under `https://github.com/abdias96/daeva-stats-addon/releases/download/`.
+- **The exe** `daeva-stats.exe` sits at the archive's root
   (`CPACK_INCLUDE_TOPLEVEL_DIRECTORY OFF`), stored or deflated, without Zip64. It is
   `UPDATE_FILES`; an update fails without it.
 - **GitHub's asset digest** is how the download is verified. A release without one is

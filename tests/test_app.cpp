@@ -12,6 +12,7 @@
 #include "capture/capture_file.hpp"
 #include "capture/file_source.hpp"
 #include "capture/os/npcap_source.hpp"
+#include "capture/os/pktmon_source.hpp"
 #include "capture/tcp_reassembler.hpp"
 #include "common/time_format.hpp"
 #include "meter/fight_detail.hpp"
@@ -993,6 +994,20 @@ TEST_CASE(NpcapSource, Filters) {
     TEST_ASSERT_EQ(capture::NpcapSource::loopback_filter(13328, {}), std::string("tcp and (src port 13328)"));
     TEST_ASSERT_EQ(capture::NpcapSource::loopback_filter(13328, {49001, 13328}),
                    std::string("tcp and (src port 13328 or src port 49001)"));
+}
+
+TEST_CASE(PktmonSource, ReadsOneLayerOfTheStack) {
+    capture::LayerPicker layers;
+    const Micros t = 1'000 * kMicrosPerSecond;
+    // The same packet from three layers: one copy is read.
+    TEST_ASSERT_TRUE(layers.take(1, t));
+    TEST_ASSERT_FALSE(layers.take(2, t));
+    TEST_ASSERT_FALSE(layers.take(3, t));
+    TEST_ASSERT_TRUE(layers.take(1, t + kMicrosPerSecond));
+    // Another layer a moment behind is still a copy; a quiet one is replaced.
+    TEST_ASSERT_FALSE(layers.take(2, t + 4 * kMicrosPerSecond));
+    TEST_ASSERT_TRUE(layers.take(2, t + 5 * kMicrosPerSecond));
+    TEST_ASSERT_FALSE(layers.take(1, t + 5 * kMicrosPerSecond));
 }
 
 TEST_CASE(NpcapSource, RefusesOffWindows) {

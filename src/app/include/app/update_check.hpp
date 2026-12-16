@@ -13,19 +13,19 @@ namespace aion2::app {
 
 /// GitHub's description of the newest published release, drafts and prereleases left out.
 inline constexpr std::string_view LATEST_RELEASE_API_URL =
-    "https://api.github.com/repos/mgauna-ar/aion2-combat-meter/releases/latest";
+    "https://api.github.com/repos/abdias96/daeva-stats-addon/releases/latest";
 /// Where this repository's release pages and assets live. A URL from the API is
 /// only followed when it starts with one of these.
 inline constexpr std::string_view RELEASE_PAGE_PREFIX =
-    "https://github.com/mgauna-ar/aion2-combat-meter/releases/";
+    "https://github.com/abdias96/daeva-stats-addon/releases/";
 inline constexpr std::string_view RELEASE_DOWNLOAD_PREFIX =
-    "https://github.com/mgauna-ar/aion2-combat-meter/releases/download/";
+    "https://github.com/abdias96/daeva-stats-addon/releases/download/";
 /// The archive CPack writes (CPACK_PACKAGE_FILE_NAME). Every installed version looks
 /// for this name.
-inline constexpr std::string_view RELEASE_ASSET_NAME = "aion2-combat-meter-windows-x64.zip";
+inline constexpr std::string_view RELEASE_ASSET_NAME = "daeva-stats-windows-x64.zip";
 /// What an update replaces, each at the archive's root and next to the running exe.
 /// The replay tool is a release asset of its own, outside the zip and the updater.
-inline constexpr std::array<std::string_view, 1> UPDATE_FILES = {"aion2-combat-meter.exe"};
+inline constexpr std::array<std::string_view, 1> UPDATE_FILES = {"daeva-stats.exe"};
 inline constexpr std::string_view UPDATE_EXE_NAME = UPDATE_FILES[0];
 
 struct Version {
@@ -69,7 +69,7 @@ public:
     [[nodiscard]] std::optional<TrayNotice> update(const Version& available) {
         if (m_notified && *m_notified == available) return std::nullopt;
         m_notified = available;
-        return TrayNotice{"AION 2 Combat Meter",
+        return TrayNotice{"Daeva Stats",
                           "Version " + available.to_string() + " is available. Open Settings to update."};
     }
 

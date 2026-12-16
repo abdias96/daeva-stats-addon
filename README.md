@@ -1,11 +1,11 @@
-> **Daeva Stats addon.** A fork of [AION 2 Combat Meter](https://github.com/mgauna-ar/aion2-combat-meter) (MIT License) that can link your PvP record and your boss fights to your profile on daevastats.com. Not affiliated with NCSOFT. NCSOFT's rules forbid unauthorised third-party programs; use it at your own risk.
+# Daeva Stats addon
 
-# AION 2 Combat Meter
+> A fork of [AION 2 Combat Meter](https://github.com/mgauna-ar/aion2-combat-meter) (MIT License), whose authors wrote most of the code here. It adds links to your [daevastats.com](https://daevastats.com) profile, the pets and soul shop overlay, event alerts, a standing recording of each session and capture on Windows 11 with nothing to install. Not affiliated with NCSOFT. **NCSOFT's rules forbid unauthorised third-party programs: use it at your own risk.**
 
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6)
 ![Game](https://img.shields.io/badge/AION%202-Global%20NA%2FEU-8A2BE2)
 ![C++20](https://img.shields.io/badge/standard-C%2B%2B20-crimson)
-[![Latest Release](https://img.shields.io/github/v/release/mgauna-ar/aion2-combat-meter?color=forestgreen)](https://github.com/mgauna-ar/aion2-combat-meter/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/abdias96/daeva-stats-addon?color=forestgreen)](https://github.com/abdias96/daeva-stats-addon/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 **A lightweight, passive party DPS meter and combat overlay for AION 2 that draws directly on top of the game without modifying or injecting into it.**
@@ -94,26 +94,23 @@ Each plugin's own page has more: [Combat Meter](plugins/combat_meter/README.md),
 
 ## 🚀 Quick start
 
-### 1. Install Npcap
-Npcap is required to capture network packets locally (its license prevents bundling it):
-- Download from **[npcap.com](https://npcap.com/)**.
-- **Important installer settings:**
-  - ✅ **Check:** *Support loopback traffic* (required if you use VPNs or ping reducers like ExitLag or GearUP).
-  - ❌ **Uncheck:** *Restrict Npcap driver's access to Administrators only* (allows running the meter without administrator privileges).
+### 1. Check your Windows
+- **Windows 11:** nothing to install. The meter reads the game's traffic with Packet Monitor, which comes with Windows; that needs administrator permission, so Windows asks for it each time the meter starts.
+- **Windows 10, or a ping reducer or VPN (ExitLag, GearUP) on any Windows:** install Npcap from **[npcap.com](https://npcap.com/)** (its license prevents bundling it). In its installer, check *Support loopback traffic* and uncheck *Restrict Npcap driver's access to Administrators only*. With Npcap installed, the meter uses it and needs no administrator permission.
 
 ### 2. Install the Meter
-From **[Releases](https://github.com/mgauna-ar/aion2-combat-meter/releases/latest)**, download either:
-- **`aion2-combat-meter-windows-x64-setup.exe`** (installer). It installs for your Windows user only, with no administrator prompt, into `%LOCALAPPDATA%\Programs\AION 2 Combat Meter`, and adds the meter to the Start menu and to Windows' **Installed apps**, where you can uninstall it. It reminds you about Npcap if it isn't installed yet.
-- **`aion2-combat-meter-windows-x64.zip`** (portable). Extract it into its own folder where you have write permissions (e.g. `C:\Games\Aion2Meter` or Documents). Avoid `Program Files` so automatic self-updates can write to the directory.
+From **[Releases](https://github.com/abdias96/daeva-stats-addon/releases/latest)**, download either:
+- **`daeva-stats-windows-x64-setup.exe`** (installer). It installs for your Windows user only, with no administrator prompt, into `%LOCALAPPDATA%\Programs\Daeva Stats`, and adds the meter to the Start menu and to Windows' **Installed apps**, where you can uninstall it. On Windows 10 it reminds you about Npcap if it isn't installed yet.
+- **`daeva-stats-windows-x64.zip`** (portable). Extract it into its own folder where you have write permissions (e.g. `C:\Games\Aion2Meter` or Documents). Avoid `Program Files` so automatic self-updates can write to the directory.
 
-Both are the same `aion2-combat-meter.exe`, and both update themselves the same way. Your settings, fights and recordings live in `%APPDATA%\aion2-combat-meter` either way: uninstalling keeps them unless you choose to delete them.
+Both are the same `daeva-stats.exe`, and both update themselves the same way. Your settings, fights and recordings live in `%APPDATA%\daeva-stats` either way: uninstalling keeps them unless you choose to delete them.
 
 ### 3. Set Game to Borderless Windowed
 In AION 2's display settings, set the window mode to **Borderless Windowed**.
 *(Exclusive fullscreen prevents external overlay windows from displaying on top of the game).*
 
 ### 4. Run & Play
-- Launch **AION 2 Combat Meter** from the Start menu (installer) or `aion2-combat-meter.exe` (zip).
+- Launch **Daeva Stats** from the Start menu (installer) or `daeva-stats.exe` (zip).
 - Hit an enemy or training dummy—the combat overlay activates automatically when combat starts!
 - To enable the Auras, Ping, Combat Power or PvP overlays, open the companion app window and toggle them on their respective pages.
 
@@ -128,7 +125,7 @@ Like most online games, AION 2's Terms of Service broadly prohibit unauthorized 
 
 However, the meter is engineered from the ground up to be **100% passive and completely non-intrusive**:
 - 🚫 **Never touches the game process:** No process handle (`OpenProcess`), no reading or writing game memory, no DLL injection, and no API hooks (DirectX, system, or input hooks). It discovers the game connection solely through Windows' standard TCP table.
-- 🚫 **Never sends network packets:** No packet injection (`pcap_sendpacket`, WinDivert) and no simulated keystrokes or mouse actions (`SendInput`). Npcap operates strictly in read-only mode, filtered to server traffic.
+- 🚫 **Never sends network packets:** No packet injection (`pcap_sendpacket`, WinDivert) and no simulated keystrokes or mouse actions (`SendInput`). Packet Monitor and Npcap are used read-only, filtered to server traffic.
 - 🪟 **Standard external desktop window:** Overlays are normal, transparent, click-through Windows desktop windows placed on top of the game (identical to Discord, OBS, or Steam overlays). Nothing is injected into the DirectX rendering pipeline.
 - 🔒 **Uploads only what you turn on:** with **Settings → Daeva Stats** off (the default) the app contacts no server. On, it sends your own PvP kills, deaths and assists to your daevastats.com account; of the other player, only class, level, combat power and rank, never a name, server or legion. A second switch sends a summary of your own boss fights (your DPS, HPS, share, activity, crits, back hits, casts and deaths, plus the boss and how many players there were), which only you see on your profile.
 
@@ -170,8 +167,9 @@ The companion app window opens on start and can be restored anytime by clicking 
 - **Character Names:** The game sends identity and name mappings during loading screens and teleports. Launch the meter *before* logging in or teleporting; until a loading screen is seen, your character is displayed as **You** and others appear by entity ID.
 - **Party Members:** Outside a party in the open world, the server only transmits your personal combat events. When in a group or dungeon, launch the meter before forming or joining the party so the initial member roster packet is captured.
 
-### "Npcap is not installed" or "Cannot open any adapter"
-- If Npcap is missing, download and install it from [npcap.com](https://npcap.com/).
+### Nothing is captured, "Npcap is not installed" or "Cannot open any adapter"
+- On Windows 11, accept the administrator prompt when the meter starts: Packet Monitor does not work without it.
+- On Windows 10, or with a ping reducer or VPN, install Npcap from [npcap.com](https://npcap.com/).
 - If you see "Cannot open any adapter", Npcap was installed with administrator-only access. Reinstall Npcap with *Restrict Npcap driver's access to Administrators only* **unchecked**, or launch the meter as administrator.
 
 ### Encounter log says "Partial data"
@@ -187,7 +185,7 @@ A tray balloon and an **Update available** badge appear when a new version is re
 
 ## ⚙️ Configuration
 
-Settings are stored in `%APPDATA%\aion2-combat-meter\config.json` and generated with defaults on first launch. The app window saves modifications automatically; edit the file manually only while the meter is closed.
+Settings are stored in `%APPDATA%\daeva-stats\config.json` and generated with defaults on first launch. The app window saves modifications automatically; edit the file manually only while the meter is closed.
 
 ### App Settings (`app`)
 
@@ -223,7 +221,7 @@ Worked out from the clock alone: nothing is read from the game or asked of a ser
 | `game_process` | `Aion2.exe` | Game executable name used to locate the active connection in the TCP table. |
 | `detect_relays` | `true` | Automatically detect and capture secondary TCP flows carrying game heartbeats (e.g. ping reducers and VPNs). |
 | `keep_sessions` | `true` | Keep the game's traffic on this PC from the first packet, as `captures/auto-*.pcapng`: a new file per session, every hour and every 256 MB. Never uploaded. |
-| `keep_sessions_gb` | `10` | Disk those files may take together (1 to 200). The oldest are deleted first. |
+| `keep_sessions_gb` | `2` | Disk those files may take together (1 to 200). The oldest are deleted first. |
 
 ### Plugin Settings
 Each plugin's configuration options are stored in their respective sections and documented in their own guides:
@@ -235,7 +233,7 @@ Each plugin's configuration options are stored in their respective sections and 
 - [🐾 Pets Configuration](plugins/pets/README.md#configuration) (`pets`)
 
 ### Data & File Locations
-All files are saved under `%APPDATA%\aion2-combat-meter\`:
+All files are saved under `%APPDATA%\daeva-stats\`:
 - `history/`: Encounter data (individual fight JSON files and `index.jsonl`).
 - `captures/`: Saved packet captures recorded from the app or tray.
 - `meter.log`: Current application log (`meter.prev.log` holds the previous run).
@@ -247,7 +245,7 @@ All files are saved under `%APPDATA%\aion2-combat-meter\`:
 Packet captures help diagnose protocol changes, fix bugs, and add missing features.
 > **Privacy Warning:** Captures contain character names. Share captures only with trusted contributors, and never commit them publicly (`.gitignore` excludes `*.pcap*`).
 
-- **Via the Meter:** Click **Record** on the Dashboard, or choose **Record capture** from the system tray menu. Captures save to `%APPDATA%\aion2-combat-meter\captures\`.
+- **Via the Meter:** Click **Record** on the Dashboard, or choose **Record capture** from the system tray menu. Captures save to `%APPDATA%\daeva-stats\captures\`.
 - **Via Wireshark** (most complete):
   1. Capture simultaneously on your primary network interface and on "Adapter for loopback traffic capture".
   2. Set filter to `tcp port 13328`.
@@ -285,15 +283,15 @@ cmake --build build --config Release
 ```
 
 The compiled binaries are produced in `build\bin\Release\`:
-- `aion2-combat-meter.exe`: The primary desktop meter and overlay.
+- `daeva-stats.exe`: The primary desktop meter and overlay.
 - `aion2meter-replay.exe`: The standalone CLI capture replay and diagnostic tool.
 
 ### Replaying Packet Captures
-Captures can be simulated through the meter without running the game or Npcap:
+Captures can be simulated through the meter without running the game:
 
 ```bash
 # Replay through the GUI overlay at real-time speed:
-aion2-combat-meter.exe --replay fight.pcapng --speed 1
+daeva-stats.exe --replay fight.pcapng --speed 1
 
 # Inspect reports from the CLI (skills, deaths, auras, casts, ping, PvP):
 ./aion2meter-replay capture.pcapng --fights
@@ -311,7 +309,7 @@ All opcode definitions are cataloged in `src/protocol/include/protocol/opcodes.h
 
 ## License
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details. It is a fork of [AION 2 Combat Meter](https://github.com/mgauna-ar/aion2-combat-meter), whose copyright notice it keeps.
 
 **Third-Party Components & Art:**
 - **Dear ImGui:** Licensed under the MIT License (`src/third_party/imgui/LICENSE.txt`).

@@ -5,7 +5,7 @@
 namespace aion2::os {
 
 /// The installer's entry among Windows' installed apps: HKCU's
-/// Software\Microsoft\Windows\CurrentVersion\Uninstall\AION2CombatMeter
+/// Software\Microsoft\Windows\CurrentVersion\Uninstall\DaevaStats
 /// (packaging/windows/installer.nsi). Update & restart swaps the exe without the
 /// installer, so the entry's DisplayVersion would keep the version first installed.
 ///

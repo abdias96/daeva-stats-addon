@@ -112,6 +112,10 @@ bool TrayIcon::create(uint32_t icon_resource, uint32_t activation_message) {
                                 nullptr, nullptr, inst, this);
     if (hwnd == nullptr) return false;
     m_hwnd = hwnd;
+    // Running as administrator, Windows holds back what ordinary programs post: let the
+    // second instance through, and Explorer saying the taskbar is back.
+    if (activation_message != 0) ChangeWindowMessageFilterEx(hwnd, activation_message, MSGFLT_ALLOW, nullptr);
+    ChangeWindowMessageFilterEx(hwnd, RegisterWindowMessageW(L"TaskbarCreated"), MSGFLT_ALLOW, nullptr);
 
     HICON icon = static_cast<HICON>(LoadImageW(inst, MAKEINTRESOURCEW(icon_resource), IMAGE_ICON,
                                                GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON),

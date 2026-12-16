@@ -41,6 +41,9 @@ public:
     NpcapSource(const NpcapSource&) = delete;
     NpcapSource& operator=(const NpcapSource&) = delete;
 
+    /// Whether Npcap is installed on this PC.
+    [[nodiscard]] static bool installed();
+
     bool start(Push push, std::string& error) override;
     void stop() override;
     [[nodiscard]] Micros now() const override { return wall_clock_now(); }

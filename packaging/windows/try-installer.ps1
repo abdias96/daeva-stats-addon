@@ -1,4 +1,4 @@
-# Installs AION 2 Combat Meter with its installer, silently, in a temporary folder and
+# Installs Daeva Stats with its installer, silently, in a temporary folder and
 # uninstalls it twice, checking what each leaves: the meter, its Start menu shortcut and
 # its uninstall entry come and go, Update & restart's leftovers go with them, the user's
 # data in %APPDATA% stays, and Start with Windows goes only when it starts this copy.
@@ -8,14 +8,14 @@ param([Parameter(Mandatory)][string]$Installer)
 
 $ErrorActionPreference = 'Stop'
 $temp = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { $env:TEMP }
-$dir = Join-Path $temp 'AION 2 Combat Meter test'
-$exeName = 'aion2-combat-meter.exe'
+$dir = Join-Path $temp 'Daeva Stats test'
+$exeName = 'daeva-stats.exe'
 $exe = Join-Path $dir $exeName
-$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AION2CombatMeter'
+$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DaevaStats'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$runValue = 'AION2CombatMeter'
-$shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'AION 2 Combat Meter.lnk'
-$dataDir = Join-Path $env:APPDATA 'aion2-combat-meter'
+$runValue = 'DaevaStats'
+$shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Daeva Stats.lnk'
+$dataDir = Join-Path $env:APPDATA 'daeva-stats'
 $dataMarker = Join-Path $dataDir 'try-installer.txt'
 $dataDirExisted = Test-Path $dataDir
 $setup = (Resolve-Path $Installer).Path
@@ -49,7 +49,7 @@ function Uninstall {
 # What Update & restart leaves in the install folder (src/app/src/updater.cpp)
 function Add-UpdateLeftovers {
   Set-Content (Join-Path $dir "$exeName.1.6.4.old") 'old build'
-  $staging = New-Item -ItemType Directory -Force (Join-Path $dir '.aion2-combat-meter-update')
+  $staging = New-Item -ItemType Directory -Force (Join-Path $dir '.daeva-stats-update')
   Set-Content (Join-Path $staging $exeName) 'staged build'
 }
 
@@ -85,4 +85,4 @@ try {
   if (-not $dataDirExisted) { Remove-Item -Recurse -Force $dataDir -ErrorAction SilentlyContinue }
 }
 
-Write-Output 'The installer installs and uninstalls AION 2 Combat Meter, and keeps its data.'
+Write-Output 'The installer installs and uninstalls Daeva Stats, and keeps its data.'

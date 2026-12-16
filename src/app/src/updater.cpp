@@ -51,7 +51,7 @@ bool write_file(const fs::path& path, const std::vector<uint8_t>& data) {
 } // namespace
 
 fs::path staging_dir(const fs::path& install_dir) {
-    return install_dir / ".aion2-combat-meter-update";
+    return install_dir / ".daeva-stats-update";
 }
 
 std::string apply_staged_update(const fs::path& install_dir, const fs::path& staging,

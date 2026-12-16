@@ -337,7 +337,6 @@ void render_settings_page(const AppFrameInput& in, AppViewState&, AppActions& ou
         {[&] { capture_card(in, out); }},
         {[&] { hotkeys_card(); }},
         {[&] {
-            // No release feed of our own yet: the card shows only where there is one.
             if (in.update) {
                 updates_card(in, out);
                 ImGui::Dummy(ImVec2(0.0f, m(metrics::Gutter)));

@@ -28,7 +28,7 @@ struct CaptureSettings {
     /// file per session (capture::SessionRecorder). Never uploaded.
     bool keep_sessions{true};
     /// Disk those files may take together, in GB; the oldest go first.
-    int keep_sessions_gb{10};
+    int keep_sessions_gb{2};
 };
 
 inline constexpr int kMinSessionsGb = 1;

@@ -535,7 +535,7 @@ bool render_app(AppScene& scene, app::AppSettings& settings, const std::filesyst
     input.now = scene.snapshot.now;
     input.source_status = "Capturing on 2 adapters; the game's connection is on port 13328";
     input.settings = &settings;
-    input.data_dir = "C:\\Users\\you\\AppData\\Roaming\\aion2-combat-meter";
+    input.data_dir = "C:\\Users\\you\\AppData\\Roaming\\daeva-stats";
     input.update = update;
     // Several frames, so tables, tabs and wrapped rows settle before the one captured.
     for (int frame = 0; frame < 4; ++frame) {

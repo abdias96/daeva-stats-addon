@@ -1,52 +1,54 @@
-; AION 2 Combat Meter's Windows installer: a per-user install (no administrator prompt)
-; of the same aion2-combat-meter.exe the release zip holds. CI builds it around
+; Daeva Stats's Windows installer: a per-user install (no administrator prompt)
+; of the same daeva-stats.exe the release zip holds. CI builds it around
 ; build-windows' exe (.github/workflows/ci.yml, the installer job):
 ;
-;   makensis /DEXE=C:\path\aion2-combat-meter.exe /DVERSION=1.7.0 /DOUTFILE=C:\path\setup.exe installer.nsi
+;   makensis /DEXE=C:\path\daeva-stats.exe /DVERSION=1.7.0 /DOUTFILE=C:\path\setup.exe installer.nsi
 ;
 ; The folder it installs to is the user's own, so Update & restart swaps the exe in
 ; place there, as in a folder the zip was extracted to. The updater keeps downloading
 ; the zip: this installer is no part of what installed copies expect of a release.
-; Settings, fights, recordings and the log are in %APPDATA%\aion2-combat-meter, not
+; Settings, fights, recordings and the log are in %APPDATA%\daeva-stats, not
 ; here: uninstalling keeps them unless the user asks otherwise.
 ;
-; Npcap is not bundled: its licence does not allow it. The installer only says so, and
-; offers its site, when System32\Npcap\wpcap.dll (what the meter loads) is missing.
+; Windows 11 needs nothing else: the meter captures with its built-in Packet Monitor.
+; Older Windows needs Npcap, which is not bundled because its licence does not allow it:
+; there the installer says so, and offers its site, when System32\Npcap\wpcap.dll (what
+; the meter loads) is missing.
 
 Unicode true
 SetCompressor /SOLID lzma
 ManifestDPIAware true
 
 !ifndef EXE
-  !error "Pass the meter with /DEXE=C:\path\aion2-combat-meter.exe"
+  !error "Pass the meter with /DEXE=C:\path\daeva-stats.exe"
 !endif
 ; include/aion2/version.hpp's AION2_VERSION_STRING, always MAJOR.MINOR.PATCH
 !ifndef VERSION
   !define VERSION "0.0.0"
 !endif
 !ifndef OUTFILE
-  !define OUTFILE "aion2-combat-meter-windows-x64-setup.exe"
+  !define OUTFILE "daeva-stats-windows-x64-setup.exe"
 !endif
 
-!define PRODUCT_NAME "AION 2 Combat Meter"
-!define PUBLISHER "aion2-combat-meter contributors"
-!define PRODUCT_URL "https://github.com/mgauna-ar/aion2-combat-meter"
+!define PRODUCT_NAME "Daeva Stats"
+!define PUBLISHER "Daeva Stats"
+!define PRODUCT_URL "https://github.com/abdias96/daeva-stats-addon"
 ; UPDATE_EXE_NAME (src/app/include/app/update_check.hpp): Update & restart replaces it
 ; in its folder, installed or not
-!define EXE_NAME "aion2-combat-meter.exe"
+!define EXE_NAME "daeva-stats.exe"
 ; os/install_entry.cpp keeps its DisplayVersion in step after an in-app update
-!define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AION2CombatMeter"
+!define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DaevaStats"
 ; Start with Windows (os/auto_start.cpp): the exe, quoted
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
-!define RUN_VALUE "AION2CombatMeter"
+!define RUN_VALUE "DaevaStats"
 ; The app window's class (win32/app_window.hpp) and the overlays' (win32/overlay_window.cpp):
 ; both exist while the meter runs, also when it is only in the tray
-!define APP_WINDOW_CLASS "Aion2CombatMeterApp"
-!define OVERLAY_WINDOW_CLASS "Aion2CombatMeterOverlay"
+!define APP_WINDOW_CLASS "DaevaStatsApp"
+!define OVERLAY_WINDOW_CLASS "DaevaStatsOverlay"
 ; What Update & restart leaves in the install folder (app/updater.cpp)
-!define UPDATE_STAGING ".aion2-combat-meter-update"
+!define UPDATE_STAGING ".daeva-stats-update"
 ; os::app_data_dir()
-!define DATA_DIR "$APPDATA\aion2-combat-meter"
+!define DATA_DIR "$APPDATA\daeva-stats"
 !define NPCAP_URL "https://npcap.com/#download"
 
 !include "MUI2.nsh"
@@ -143,9 +145,14 @@ Function CheckNpcap
     Return
   ${EndIf}
 
-  DetailPrint "Npcap is not installed: the meter needs it to read the game's traffic."
+  ${If} ${AtLeastBuild} 22000
+    DetailPrint "Npcap is not installed: the meter will use Windows' own Packet Monitor."
+    Return
+  ${EndIf}
+
+  DetailPrint "Npcap is not installed: on this Windows the meter needs it to read the game's traffic."
   MessageBox MB_YESNO|MB_ICONINFORMATION \
-    "${PRODUCT_NAME} needs Npcap to read the game's traffic, and Npcap's licence does not let it be bundled.$\r$\n$\r$\n\
+    "On Windows 10, ${PRODUCT_NAME} needs Npcap to read the game's traffic, and Npcap's licence does not let it be bundled. Windows 11 does not need it.$\r$\n$\r$\n\
 In Npcap's installer:$\r$\n\
 - untick $\"Restrict Npcap driver's access to Administrators only$\",$\r$\n\
 - tick $\"Support loopback traffic$\" if you play through a ping reducer or a VPN.$\r$\n$\r$\n\
@@ -160,6 +167,7 @@ Section "Install"
 
   SetOutPath "$INSTDIR"
   File "/oname=${EXE_NAME}" "${EXE}"
+  File "..\LICENSES.txt"
   CreateShortcut "$SMPROGRAMS\${PRODUCT_NAME}.lnk" "$INSTDIR\${EXE_NAME}"
 
   WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -191,6 +199,7 @@ Section "Uninstall"
   ${EndIf}
 
   Delete "$INSTDIR\${EXE_NAME}"
+  Delete "$INSTDIR\LICENSES.txt"
   ; Update & restart's backups, "<name>.<old version>.old", and a download it staged
   Delete "$INSTDIR\${EXE_NAME}.*.old"
   RMDir /r "$INSTDIR\${UPDATE_STAGING}"

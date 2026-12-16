@@ -1,5 +1,7 @@
 #include "common/os/paths.hpp"
 
+#include "common/os/process_launch.hpp"
+
 #include <cstdlib>
 
 #ifdef _WIN32
@@ -75,9 +77,26 @@ void spawn_opener(std::string target) {
 } // namespace
 #endif
 
+#ifdef _WIN32
+namespace {
+
+/// An elevated meter (Packet Monitor needs it) must not hand its rights to the browser
+/// or an editor: the running Explorer opens the target as the user instead.
+void shell_open(const std::wstring& target) {
+    if (is_elevated()) {
+        const std::wstring quoted = L"\"" + target + L"\"";
+        ShellExecuteW(nullptr, L"open", L"explorer.exe", quoted.c_str(), nullptr, SW_SHOW);
+        return;
+    }
+    ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOW);
+}
+
+} // namespace
+#endif
+
 void open_with_default_app(const std::filesystem::path& path) {
 #ifdef _WIN32
-    ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOW);
+    shell_open(path.wstring());
 #else
     spawn_opener(path.native());
 #endif
@@ -86,7 +105,7 @@ void open_with_default_app(const std::filesystem::path& path) {
 void open_url(std::string_view url) {
     if (!url.starts_with("https://")) return;
 #ifdef _WIN32
-    ShellExecuteW(nullptr, L"open", to_wide(url).c_str(), nullptr, nullptr, SW_SHOW);
+    shell_open(to_wide(url));
 #else
     spawn_opener(std::string(url));
 #endif

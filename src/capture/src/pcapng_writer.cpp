@@ -24,7 +24,7 @@ PcapngBuilder::PcapngBuilder() {
     put16(0);  // minor
     put32(0xFFFFFFFF);  // section length: unknown
     put32(0xFFFFFFFF);
-    const std::string appl = std::string("aion2-combat-meter ") + VERSION_STRING;
+    const std::string appl = std::string("daeva-stats ") + VERSION_STRING;
     put16(kShbUserAppl);
     put16(static_cast<uint16_t>(appl.size()));
     m_bytes.insert(m_bytes.end(), appl.begin(), appl.end());

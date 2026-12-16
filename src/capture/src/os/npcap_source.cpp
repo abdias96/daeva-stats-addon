@@ -342,6 +342,14 @@ NpcapSource::NpcapSource(NpcapOptions options) : m_impl(std::make_unique<Impl>(s
 
 NpcapSource::~NpcapSource() { stop(); }
 
+bool NpcapSource::installed() {
+    wchar_t system_dir[MAX_PATH];
+    const UINT len = GetSystemDirectoryW(system_dir, MAX_PATH);
+    if (len == 0 || len >= MAX_PATH) return false;
+    const std::wstring path = std::wstring(system_dir, len) + L"\\Npcap\\wpcap.dll";
+    return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
 bool NpcapSource::start(Push push, std::string& error) {
     Impl& impl = *m_impl;
     if (!impl.api.load(error)) {
@@ -409,6 +417,8 @@ struct NpcapSource::Impl {
 NpcapSource::NpcapSource(NpcapOptions options) : m_impl(std::make_unique<Impl>(Impl{std::move(options)})) {}
 
 NpcapSource::~NpcapSource() = default;
+
+bool NpcapSource::installed() { return false; }
 
 bool NpcapSource::start(Push, std::string& error) {
     error = "live capture runs on Windows only; replay a capture file instead";

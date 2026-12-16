@@ -20,6 +20,7 @@
 #include "capture/file_source.hpp"
 #include "capture/os/connection_finder.hpp"
 #include "capture/os/npcap_source.hpp"
+#include "capture/os/pktmon_source.hpp"
 #include "capture/packet_source.hpp"
 #include "common/os/auto_start.hpp"
 #include "common/os/http_client.hpp"
@@ -72,7 +73,13 @@ struct CommandLine {
     double speed{1.0};
     /// Started by the updater (app::RELAUNCH_ARG).
     bool updated{false};
+    /// Started again by relaunch_for_capture, with administrator rights.
+    bool elevated{false};
+    /// `--capture windows`: Packet Monitor even where Npcap is installed.
+    bool force_pktmon{false};
 };
+
+constexpr const char* kElevatedArg = "--elevated";
 
 CommandLine parse_command_line() {
     CommandLine cl;
@@ -84,6 +91,10 @@ CommandLine parse_command_line() {
         const std::wstring arg = argv[i];
         if (arg == relaunch_arg) {
             cl.updated = true;
+        } else if (arg == os::to_wide(kElevatedArg)) {
+            cl.elevated = true;
+        } else if (arg == L"--capture" && i + 1 < argc) {
+            cl.force_pktmon = std::wstring(argv[++i]) == L"windows";
         } else if (arg == L"--replay" && i + 1 < argc) {
             cl.replay = std::filesystem::path(argv[++i]);
         } else if (arg == L"--speed" && i + 1 < argc) {
@@ -93,6 +104,25 @@ CommandLine parse_command_line() {
     }
     LocalFree(argv);
     return cl;
+}
+
+/// Npcap where the user has it: it needs no administrator rights and sees ping
+/// reducers. Windows' own Packet Monitor everywhere else, with nothing to install.
+bool use_pktmon(const CommandLine& cl) {
+    if (cl.replay) return false;
+    return (cl.force_pktmon || !capture::NpcapSource::installed()) && capture::PktmonSource::available();
+}
+
+/// Packet Monitor needs administrator rights: the same program again, which Windows
+/// asks the user about. False when they decline, and this one runs on without capture.
+bool relaunch_for_capture(const CommandLine& cl) {
+    wchar_t exe[MAX_PATH];
+    const DWORD len = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    if (len == 0 || len >= MAX_PATH) return false;
+    std::vector<std::string> args{kElevatedArg};
+    if (cl.force_pktmon) args.insert(args.end(), {"--capture", "windows"});
+    if (cl.updated) args.emplace_back(app::RELAUNCH_ARG);
+    return os::launch_elevated(exe, args);
 }
 
 /// The game's window when it is the one in front, or nullptr.
@@ -155,11 +185,17 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     // instance's.
     os::SingleInstance instance;
     // An updated build waits for the one that installed it: its lock frees as it exits.
-    const bool primary = cl.updated ? instance.acquire_within(kRelaunchWait) : instance.try_acquire();
+    const bool primary = cl.updated || cl.elevated ? instance.acquire_within(kRelaunchWait) : instance.try_acquire();
     if (!primary) {
         // The running one shows its overlay.
         instance.notify_existing_instance();
         return 0;
+    }
+    const bool pktmon = use_pktmon(cl);
+    if (pktmon && !cl.elevated && !os::is_elevated()) {
+        instance.release();
+        if (relaunch_for_capture(cl)) return 0;
+        if (!instance.acquire_within(kRelaunchWait)) return 0;
     }
 
     os::Logger::init(data / "meter.log");
@@ -181,6 +217,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     std::unique_ptr<capture::PacketSource> source;
     if (cl.replay) {
         source = std::make_unique<capture::FileSource>(*cl.replay, cl.speed);
+    } else if (pktmon) {
+        capture::PktmonOptions options;
+        options.server_port = static_cast<uint16_t>(settings.capture.server_port);
+        options.game_process = settings.capture.game_process;
+        source = std::make_unique<capture::PktmonSource>(options);
     } else {
         capture::NpcapOptions npcap;
         npcap.server_port = static_cast<uint16_t>(settings.capture.server_port);
@@ -442,6 +483,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     if (!capturing) notify("Daeva Stats", capture_error);
     if (cl.updated) notify("Daeva Stats", std::string("Updated to version ") + VERSION_STRING + ".");
 
+    app::Updater updater(os::executable_dir());
+    app::UpdateNotifier update_notifier;
+
     // A recording played back is someone's past, maybe not this player's: never uploaded.
     std::optional<app::DaevaLink> daeva;
     if (!cl.replay && os::http_supported()) {
@@ -492,6 +536,22 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         if (!running) break;
         const auto frame_start = Clock::now();
 
+        updater.tick(frame_start, os::http_supported() && settings.window.check_for_updates);
+        const app::UpdateStatus update = updater.status();
+        if (update.state == app::UpdateState::Available && update.release) {
+            if (const auto notice = update_notifier.update(update.release->version)) {
+                notify(notice->title, notice->message);
+            }
+        }
+        if (update.state == app::UpdateState::Ready && updater.apply_staged()) {
+            const std::filesystem::path exe = updater.install_dir() / app::UPDATE_EXE_NAME;
+            if (os::launch_detached(exe, {std::string(app::RELAUNCH_ARG)})) {
+                os::Logger::info("restarting into the update");
+                break;
+            }
+            os::Logger::warn("cannot start the updated meter; restart it to finish updating");
+        }
+
         if (daeva) daeva->configure(settings.daeva, capture::wall_clock_now());
 
         const bool show_app = have_app && app_window.visible();
@@ -526,9 +586,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             input.start_with_windows = start_with_windows;
             input.data_dir = data_utf8;
             input.log_path = log_utf8;
+            input.update = update;
             if (daeva) input.daeva = daeva->status();
             const app::AppActions actions = app_window.render(input, app_view);
 
+            if (actions.check_updates) updater.check_now();
+            if (actions.install_update) updater.install();
+            if (actions.open_release_notes && update.release) os::open_url(update.release->page_url);
             if (actions.save_settings) apply_keep_sessions();
             if (actions.overlay_changed) apply_overlay();
             if (actions.engine_changed) runtime.update_settings(settings.meter, settings.history, settings.plugins);
@@ -844,6 +908,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
     if (settings_dirty) save_now();
     // The engine first: it saves the fight it was in, and that one goes too.
+    updater.stop();
     runtime.stop();
     link_fights();
     if (daeva) daeva->stop();

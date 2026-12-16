@@ -149,7 +149,7 @@ A fight saved by a version before these has none of them, and each tab says so.
 
 ## Configuration
 
-Its keys live in `%APPDATA%\aion2-combat-meter\config.json`, beside the app's
+Its keys live in `%APPDATA%\daeva-stats\config.json`, beside the app's
 ([README, Configuration](../../README.md#%EF%B8%8F-configuration)). The page edits them
 and saves as you go.
 
@@ -196,7 +196,7 @@ and saves as you go.
 |---|---|---|
 | `max_fights` | 500 | Saved fights on disk, besides those you keep; the oldest are deleted first. |
 
-**Saved fights** go to `%APPDATA%\aion2-combat-meter\history\`, one JSON file per fight
+**Saved fights** go to `%APPDATA%\daeva-stats\history\`, one JSON file per fight
 plus `index.jsonl`. The **Clear** button over the list on the page deletes them, but
 for the ones you keep.
 

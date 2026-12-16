@@ -190,9 +190,10 @@ if(AION2_WINDOWS)
         target_link_libraries(aion2-combat-meter PRIVATE d3dcompiler)
     endif()
 
-    # The release zip holds the meter alone. The replay tool is its own release asset
+    # The release zip holds the meter and its licences. The replay tool is its own release asset
     # (ci.yml), outside the zip and the updater; the docs live in the repository.
     install(TARGETS aion2-combat-meter RUNTIME DESTINATION .)
+    install(FILES packaging/LICENSES.txt DESTINATION .)
 endif()
 
 # -----------------------------------------------------------------------------
@@ -200,13 +201,13 @@ endif()
 # copy's updater looks for this name with that exe at the root (RELEASE_ASSET_NAME
 # and UPDATE_FILES in src/app/include/app/update_check.hpp).
 # -----------------------------------------------------------------------------
-set(CPACK_PACKAGE_NAME "aion2-combat-meter")
-set(CPACK_PACKAGE_VENDOR "aion2-combat-meter contributors")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "AION 2 Combat Meter - passive party DPS meter with an overlay")
+set(CPACK_PACKAGE_NAME "daeva-stats")
+set(CPACK_PACKAGE_VENDOR "Daeva Stats")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Daeva Stats addon - passive AION 2 combat meter with overlays")
 set(CPACK_PACKAGE_VERSION_MAJOR ${PROJECT_VERSION_MAJOR})
 set(CPACK_PACKAGE_VERSION_MINOR ${PROJECT_VERSION_MINOR})
 set(CPACK_PACKAGE_VERSION_PATCH ${PROJECT_VERSION_PATCH})
 set(CPACK_GENERATOR "ZIP")
-set(CPACK_PACKAGE_FILE_NAME "aion2-combat-meter-windows-x64")
+set(CPACK_PACKAGE_FILE_NAME "daeva-stats-windows-x64")
 set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY OFF)
 include(CPack)

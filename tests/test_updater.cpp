@@ -39,7 +39,7 @@ std::string sha256_digest(std::span<const uint8_t> bytes) {
 /// other asset.
 std::string release_json(const Version& version, const std::string& digest,
                          const std::string& url = kDownloadUrl, const std::string& page = kPageUrl) {
-    return R"({"url":"https://api.github.com/repos/mgauna-ar/aion2-combat-meter/releases/1",)"
+    return R"({"url":"https://api.github.com/repos/abdias96/daeva-stats-addon/releases/1",)"
            R"("html_url":")" + page + R"(","tag_name":"v)" + version.to_string() +
            R"(","name":"v)" + version.to_string() + R"(","draft":false,"prerelease":false,)"
            R"("body":"## What's Changed\n* a fix é",)"
@@ -98,7 +98,7 @@ struct FakeGitHub {
 /// An install folder holding the build being replaced, and a replay tool, which
 /// is no part of an update.
 void write_old_build(const fs::path& dir) {
-    write_file(dir / "aion2-combat-meter.exe", "old exe");
+    write_file(dir / "daeva-stats.exe", "old exe");
     write_file(dir / "aion2meter-replay.exe", "old replay");
 }
 
@@ -137,18 +137,18 @@ TEST_CASE(Update, UntrustedFieldsAreLeftEmpty) {
     const std::string digest = "sha256:" + std::string(64, 'a');
 
     const auto elsewhere = parse_latest_release(
-        release_json(kNext, digest, "https://example.com/aion2-combat-meter-windows-x64.zip"));
+        release_json(kNext, digest, "https://example.com/daeva-stats-windows-x64.zip"));
     TEST_ASSERT_TRUE(elsewhere.has_value());
     TEST_ASSERT_FALSE(elsewhere->installable());
     // Still announced.
     TEST_ASSERT_TRUE(elsewhere->version == kNext);
 
     const auto other_repo = parse_latest_release(release_json(
-        kNext, digest, "https://github.com/someone/aion2-combat-meter/releases/download/v9.9.9/aion2-combat-meter-windows-x64.zip"));
+        kNext, digest, "https://github.com/someone/daeva-stats-addon/releases/download/v9.9.9/daeva-stats-windows-x64.zip"));
     TEST_ASSERT_FALSE(other_repo->installable());
 
     const auto http = parse_latest_release(release_json(
-        kNext, digest, "http://github.com/mgauna-ar/aion2-combat-meter/releases/download/v9.9.9/aion2-combat-meter-windows-x64.zip"));
+        kNext, digest, "http://github.com/abdias96/daeva-stats-addon/releases/download/v9.9.9/daeva-stats-windows-x64.zip"));
     TEST_ASSERT_FALSE(http->installable());
 
     for (const std::string& bad_digest : {std::string(), std::string("sha1:") + std::string(40, 'a'),
@@ -314,15 +314,15 @@ TEST_CASE(Update, InstallsAndAppliesARelease) {
     // Staged beside the build, which is untouched until applied. Only the exe comes
     // out of the zip, whatever else it holds.
     const fs::path staged = staging_dir(install.path);
-    TEST_ASSERT_EQ(read_file(staged / "aion2-combat-meter.exe"), expected_exe());
+    TEST_ASSERT_EQ(read_file(staged / "daeva-stats.exe"), expected_exe());
     TEST_ASSERT_FALSE(fs::exists(staged / "aion2meter-replay.exe"));
     TEST_ASSERT_FALSE(fs::exists(staged / "notes.txt"));
-    TEST_ASSERT_EQ(read_file(install.path / "aion2-combat-meter.exe"), std::string("old exe"));
+    TEST_ASSERT_EQ(read_file(install.path / "daeva-stats.exe"), std::string("old exe"));
 
     TEST_ASSERT_TRUE(updater.apply_staged());
     TEST_ASSERT_EQ(updater.state(), UpdateState::RestartPending);
-    TEST_ASSERT_EQ(read_file(install.path / "aion2-combat-meter.exe"), expected_exe());
-    TEST_ASSERT_EQ(read_file(install.path / backup_name("aion2-combat-meter.exe")), std::string("old exe"));
+    TEST_ASSERT_EQ(read_file(install.path / "daeva-stats.exe"), expected_exe());
+    TEST_ASSERT_EQ(read_file(install.path / backup_name("daeva-stats.exe")), std::string("old exe"));
     TEST_ASSERT_FALSE(fs::exists(staged));
     // The replay tool is left as it was.
     TEST_ASSERT_EQ(read_file(install.path / "aion2meter-replay.exe"), std::string("old replay"));
@@ -332,8 +332,8 @@ TEST_CASE(Update, InstallsAndAppliesARelease) {
     TEST_ASSERT_FALSE(updater.apply_staged());
 
     remove_update_leftovers(install.path);
-    TEST_ASSERT_FALSE(fs::exists(install.path / backup_name("aion2-combat-meter.exe")));
-    TEST_ASSERT_EQ(read_file(install.path / "aion2-combat-meter.exe"), expected_exe());
+    TEST_ASSERT_FALSE(fs::exists(install.path / backup_name("daeva-stats.exe")));
+    TEST_ASSERT_EQ(read_file(install.path / "daeva-stats.exe"), expected_exe());
     TEST_ASSERT_EQ(read_file(install.path / "aion2meter-replay.exe"), std::string("old replay"));
 }
 
@@ -348,7 +348,7 @@ TEST_CASE(Update, ArchiveWithDataDescriptorsInstalls) {
     updater.install();
     updater.wait_idle();
     TEST_ASSERT_EQ(updater.state(), UpdateState::Ready);
-    TEST_ASSERT_EQ(read_file(staging_dir(install.path) / "aion2-combat-meter.exe"), expected_exe());
+    TEST_ASSERT_EQ(read_file(staging_dir(install.path) / "daeva-stats.exe"), expected_exe());
 }
 
 TEST_CASE(Update, ChecksumMismatchStagesNothing) {
@@ -366,7 +366,7 @@ TEST_CASE(Update, ChecksumMismatchStagesNothing) {
     TEST_ASSERT_EQ(status.state, UpdateState::Failed);
     TEST_ASSERT_TRUE(status.error.find("checksum") != std::string::npos);
     TEST_ASSERT_FALSE(fs::exists(staging_dir(install.path)));
-    TEST_ASSERT_EQ(read_file(install.path / "aion2-combat-meter.exe"), std::string("old exe"));
+    TEST_ASSERT_EQ(read_file(install.path / "daeva-stats.exe"), std::string("old exe"));
     // The release is kept, so it can be tried again.
     TEST_ASSERT_TRUE(status.can_install());
     TEST_ASSERT_FALSE(updater.apply_staged());
@@ -385,9 +385,9 @@ TEST_CASE(Update, ArchiveWithoutTheExeFails) {
 
     const UpdateStatus status = updater.status();
     TEST_ASSERT_EQ(status.state, UpdateState::Failed);
-    TEST_ASSERT_TRUE(status.error.find("aion2-combat-meter.exe") != std::string::npos);
+    TEST_ASSERT_TRUE(status.error.find("daeva-stats.exe") != std::string::npos);
     TEST_ASSERT_FALSE(fs::exists(staging_dir(install.path)));
-    TEST_ASSERT_EQ(read_file(install.path / "aion2-combat-meter.exe"), std::string("old exe"));
+    TEST_ASSERT_EQ(read_file(install.path / "daeva-stats.exe"), std::string("old exe"));
 }
 
 TEST_CASE(Update, DownloadFailureFails) {
@@ -412,7 +412,7 @@ TEST_CASE(Update, ApplyRollsBackOnAnyFailedStep) {
         write_old_build(install.path);
         const fs::path staged = staging_dir(install.path);
         fs::create_directories(staged);
-        write_file(staged / "aion2-combat-meter.exe", "new exe");
+        write_file(staged / "daeva-stats.exe", "new exe");
 
         int calls = 0;
         const RenameFn flaky_rename = [&](const fs::path& from, const fs::path& to) {
@@ -423,9 +423,9 @@ TEST_CASE(Update, ApplyRollsBackOnAnyFailedStep) {
         };
         const std::string error = apply_staged_update(install.path, staged, "1.0.0", flaky_rename);
         TEST_ASSERT_FALSE(error.empty());
-        TEST_ASSERT_EQ(read_file(install.path / "aion2-combat-meter.exe"), std::string("old exe"));
-        TEST_ASSERT_EQ(read_file(staged / "aion2-combat-meter.exe"), std::string("new exe"));
-        TEST_ASSERT_FALSE(fs::exists(install.path / "aion2-combat-meter.exe.1.0.0.old"));
+        TEST_ASSERT_EQ(read_file(install.path / "daeva-stats.exe"), std::string("old exe"));
+        TEST_ASSERT_EQ(read_file(staged / "daeva-stats.exe"), std::string("new exe"));
+        TEST_ASSERT_FALSE(fs::exists(install.path / "daeva-stats.exe.1.0.0.old"));
     }
 }
 
@@ -436,8 +436,8 @@ TEST_CASE(Update, ApplyNeedsTheStagedExe) {
     fs::create_directories(staged);
 
     TEST_ASSERT_FALSE(apply_staged_update(install.path, staged, "1.0.0").empty());
-    TEST_ASSERT_EQ(read_file(install.path / "aion2-combat-meter.exe"), std::string("old exe"));
-    TEST_ASSERT_FALSE(fs::exists(install.path / "aion2-combat-meter.exe.1.0.0.old"));
+    TEST_ASSERT_EQ(read_file(install.path / "daeva-stats.exe"), std::string("old exe"));
+    TEST_ASSERT_FALSE(fs::exists(install.path / "daeva-stats.exe.1.0.0.old"));
 }
 
 TEST_CASE(Update, ApplyNumbersABackupItCannotReplace) {
@@ -445,15 +445,15 @@ TEST_CASE(Update, ApplyNumbersABackupItCannotReplace) {
     // still running; a non-empty folder stands in for it here.
     const ScratchDir install("aion2_update_numbered");
     write_old_build(install.path);
-    fs::create_directories(install.path / "aion2-combat-meter.exe.1.0.0.old");
-    write_file(install.path / "aion2-combat-meter.exe.1.0.0.old" / "held", "x");
+    fs::create_directories(install.path / "daeva-stats.exe.1.0.0.old");
+    write_file(install.path / "daeva-stats.exe.1.0.0.old" / "held", "x");
     const fs::path staged = staging_dir(install.path);
     fs::create_directories(staged);
-    write_file(staged / "aion2-combat-meter.exe", "new exe");
+    write_file(staged / "daeva-stats.exe", "new exe");
 
     TEST_ASSERT_TRUE(apply_staged_update(install.path, staged, "1.0.0").empty());
-    TEST_ASSERT_EQ(read_file(install.path / "aion2-combat-meter.exe"), std::string("new exe"));
-    TEST_ASSERT_EQ(read_file(install.path / "aion2-combat-meter.exe.1.0.0.2.old"), std::string("old exe"));
+    TEST_ASSERT_EQ(read_file(install.path / "daeva-stats.exe"), std::string("new exe"));
+    TEST_ASSERT_EQ(read_file(install.path / "daeva-stats.exe.1.0.0.2.old"), std::string("old exe"));
 }
 
 TEST_CASE(Update, MissingLiveFileIsMovedIn) {
@@ -461,33 +461,33 @@ TEST_CASE(Update, MissingLiveFileIsMovedIn) {
     const ScratchDir install("aion2_update_missing_live");
     const fs::path staged = staging_dir(install.path);
     fs::create_directories(staged);
-    write_file(staged / "aion2-combat-meter.exe", "new exe");
+    write_file(staged / "daeva-stats.exe", "new exe");
 
     TEST_ASSERT_TRUE(apply_staged_update(install.path, staged, "1.0.0").empty());
-    TEST_ASSERT_EQ(read_file(install.path / "aion2-combat-meter.exe"), std::string("new exe"));
-    TEST_ASSERT_FALSE(fs::exists(install.path / "aion2-combat-meter.exe.1.0.0.old"));
+    TEST_ASSERT_EQ(read_file(install.path / "daeva-stats.exe"), std::string("new exe"));
+    TEST_ASSERT_FALSE(fs::exists(install.path / "daeva-stats.exe.1.0.0.old"));
 }
 
 TEST_CASE(Update, LeftoverCleanupTouchesOnlyBackups) {
     const ScratchDir install("aion2_update_leftovers");
     write_old_build(install.path);
-    write_file(install.path / "aion2-combat-meter.exe.1.0.0.old", "a");
-    write_file(install.path / "aion2-combat-meter.exe.1.0.0.2.old", "b");
+    write_file(install.path / "daeva-stats.exe.1.0.0.old", "a");
+    write_file(install.path / "daeva-stats.exe.1.0.0.2.old", "b");
     // Not the updater's: it never replaces the replay tool.
     write_file(install.path / "aion2meter-replay.exe.1.0.0.old", "c");
-    write_file(install.path / "aion2-combat-meter.exe.old.txt", "d");
+    write_file(install.path / "daeva-stats.exe.old.txt", "d");
     write_file(install.path / "config.json", "{}");
     fs::create_directories(staging_dir(install.path));
-    write_file(staging_dir(install.path) / "aion2-combat-meter.exe", "e");
+    write_file(staging_dir(install.path) / "daeva-stats.exe", "e");
 
     remove_update_leftovers(install.path);
-    TEST_ASSERT_FALSE(fs::exists(install.path / "aion2-combat-meter.exe.1.0.0.old"));
-    TEST_ASSERT_FALSE(fs::exists(install.path / "aion2-combat-meter.exe.1.0.0.2.old"));
+    TEST_ASSERT_FALSE(fs::exists(install.path / "daeva-stats.exe.1.0.0.old"));
+    TEST_ASSERT_FALSE(fs::exists(install.path / "daeva-stats.exe.1.0.0.2.old"));
     TEST_ASSERT_FALSE(fs::exists(staging_dir(install.path)));
     TEST_ASSERT_TRUE(fs::exists(install.path / "aion2meter-replay.exe.1.0.0.old"));
-    TEST_ASSERT_TRUE(fs::exists(install.path / "aion2-combat-meter.exe.old.txt"));
+    TEST_ASSERT_TRUE(fs::exists(install.path / "daeva-stats.exe.old.txt"));
     TEST_ASSERT_TRUE(fs::exists(install.path / "config.json"));
-    TEST_ASSERT_EQ(read_file(install.path / "aion2-combat-meter.exe"), std::string("old exe"));
+    TEST_ASSERT_EQ(read_file(install.path / "daeva-stats.exe"), std::string("old exe"));
     TEST_ASSERT_EQ(read_file(install.path / "aion2meter-replay.exe"), std::string("old replay"));
 
     // An unknown folder is no error.

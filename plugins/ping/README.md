@@ -63,7 +63,7 @@ A third window you place like the meter's (unlock with Ctrl+Alt+L, drag, resize)
 
 ## Configuration
 
-Its keys live in `%APPDATA%\aion2-combat-meter\config.json`, beside the app's
+Its keys live in `%APPDATA%\daeva-stats\config.json`, beside the app's
 ([README, Configuration](../../README.md#%EF%B8%8F-configuration)). The page edits them
 and saves as you go.
 

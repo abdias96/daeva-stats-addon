@@ -8,7 +8,7 @@ int main() {
     size_t failed = 0;
 
     std::cout << "\n=======================================================\n";
-    std::cout << "  AION 2 Combat Meter Test Suite (" << tests.size() << " tests registered)\n";
+    std::cout << "  Daeva Stats Test Suite (" << tests.size() << " tests registered)\n";
     std::cout << "=======================================================\n\n";
 
     for (const auto& test : tests) {

@@ -1,4 +1,4 @@
-# Agent Guidelines & Architecture Reference: AION 2 Combat Meter
+# Agent Guidelines & Architecture Reference: Daeva Stats addon
 
 The rules, architecture and invariants for anyone, agent or human, working on
 `aion2-combat-meter`. It follows the conventions of `ffxiv-hub`, which several parts
@@ -105,7 +105,12 @@ License).
    - A body that does not parse counts as a failure for its opcode and yields nothing.
 4. **Zero-dependency runtime.**
    - Static `/MT`, so no Visual C++ redistributable.
-   - Npcap's `wpcap.dll` is loaded at run time from `System32\Npcap`, never linked
+   - Without Npcap, Windows 11 captures with Packet Monitor (`os/pktmon_source`,
+    `PktMonApi.dll`, loaded at run time). It needs an elevated process, so `main.cpp`
+    relaunches itself with the `runas` verb. It sees each packet once per layer of the
+    network stack, and `LayerPicker` keeps one layer. It does not see loopback: ping
+    reducers and VPNs still need Npcap. `--capture windows` forces it.
+  - Npcap's `wpcap.dll` is loaded at run time from `System32\Npcap`, never linked
      from the SDK and never bundled.
    - Dear ImGui is vendored, unchanged, in `src/third_party/imgui`.
    - LZ4 *decoding* is our own (`lz4_block.cpp`). The tests' encoder is in
@@ -1262,7 +1267,7 @@ public: GitHub's API shows a private repository's releases to no anonymous calle
 - **Only what can be verified is installed.**
   - A release is announced when its `tag_name` is a strictly newer `vX.Y.Z`; never a
     downgrade, a draft or a prerelease.
-  - It is installable only when its `aion2-combat-meter-windows-x64.zip` asset lies
+  - It is installable only when its `daeva-stats-windows-x64.zip` asset lies
     under this repository's `releases/download/` and GitHub published a `sha256:`
     digest for it. The download must match that digest before anything is unpacked.
   - A URL from the API is followed or opened only under this repository's prefixes
@@ -1272,7 +1277,7 @@ public: GitHub's API shows a private repository's releases to no anonymous calle
     a release asset of its own, which the updater never touches.
 - **Rename aside, never overwrite.**
   - A running exe can be renamed but not overwritten or deleted. The download is
-    staged in `.aion2-combat-meter-update/` inside the install folder, so moving it in
+    staged in `.daeva-stats-update/` inside the install folder, so moving it in
     is a rename on one volume.
   - `apply_staged_update()` renames each live file to `<name>.<old version>.old`,
     moves the new one in, and undoes every step on any failure. A file the folder
@@ -1293,7 +1298,7 @@ public: GitHub's API shows a private repository's releases to no anonymous calle
   look for. Changing any of them strands every copy already installed
   (skill `release`).
 - **The installer is beside the contract, not in it.** A release also carries
-  `aion2-combat-meter-windows-x64-setup.exe` (`packaging/windows/installer.nsi`, NSIS,
+  `daeva-stats-windows-x64-setup.exe` (`packaging/windows/installer.nsi`, NSIS,
   built by CI's `installer` job around build-windows' exe). It installs for the user
   alone, with no administrator prompt, into `%LOCALAPPDATA%\Programs\AION 2 Combat
   Meter`: a folder of the user's own, so Update & restart swaps the exe there as in
@@ -1302,10 +1307,11 @@ public: GitHub's API shows a private repository's releases to no anonymous calle
     `Uninstall\AION2CombatMeter`). An in-app update leaves that entry's version
     behind, so each start sets it (`os::refresh_install_entry`), when the entry's
     `InstallLocation` is the running exe's folder: a copy elsewhere leaves it alone.
-  - It does not bundle Npcap, whose licence forbids it: when `System32\Npcap\wpcap.dll`
-    is missing it says so and offers npcap.com.
+  - It does not bundle Npcap, whose licence forbids it: before Windows 11, when
+    `System32\Npcap\wpcap.dll` is missing, it says so and offers npcap.com. Windows 11
+    needs nothing: `PktmonSource` captures there.
   - Uninstalling takes the exe, the updater's staging folder and `.old` backups, and
-    Start with Windows when it starts this copy. `%APPDATA%\aion2-combat-meter` stays
+    Start with Windows when it starts this copy. `%APPDATA%\daeva-stats` stays
     unless the user says otherwise (never on a silent uninstall): every copy shares it,
     and its fights hold character names.
   - It refuses while the meter runs, any copy of it (the app and overlay windows'

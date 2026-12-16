@@ -16,7 +16,7 @@ namespace aion2::capture {
  *
  * With `speed` > 0 packets are released at their recorded pace times `speed`, and
  * now() runs on the recording's clock, so the overlay shows a recorded fight as
- * it happened (aion2-combat-meter.exe --replay). With `speed` 0 everything is
+ * it happened (daeva-stats.exe --replay). With `speed` 0 everything is
  * pushed at once, for tests.
  */
 class FileSource final : public PacketSource {

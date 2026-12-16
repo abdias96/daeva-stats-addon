@@ -819,7 +819,7 @@ int main(int argc, char** argv) {
         for (const auto& [id, name] : sold) {
             const ImVec2 size = ImGui::CalcTextSize(name);
             ImGui::GetBackgroundDrawList()->AddText(ImVec2(12.0f * kScale, y), IM_COL32_WHITE, name);
-            rows.push_back({id, {12.0f * kScale, y, size.x, size.y}});
+            rows.push_back({id, {12.0f * kScale, y, size.x, size.y}, 0, false});
             y += 34.0f * kScale;
         }
         app::draw_shop_counts(rows, pets_snapshot.pets.book, 0.0f, 0.0f);

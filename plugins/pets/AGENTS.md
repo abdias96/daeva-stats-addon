@@ -21,11 +21,13 @@ read). It uses the protocol and game layers, never another plugin.
 
 ## The shop
 
-- **Read off the screen, never asked for.** The client's traffic is encrypted and the
-  shop's stock is not known on the wire. Nothing is clicked, injected or sent.
-- **A name alone is not a row:** `find_shop_rows` needs "soul" or "alma" by it, or three
+- **Read off the screen, never asked for.** The stock does come on the wire
+  (`91 56`: ten goods, 34 bytes each, tab 204 for pets), but by goods id, and which pet a
+  goods id is has only been seen for seven, by what came after buying them. Nothing is clicked, injected or sent.
+- **The game's shop is cards** titled "Pet: Klaw", cut with "..." past some ten letters.
+- **Elsewhere a name alone is not a row:** `find_shop_rows` needs "soul" or "alma" by it, or three
   names lined up. The chat has the same names.
-- **No picture leaves memory.** The log gets the text of matched rows only.
+- **No picture leaves memory.** The log gets lines with "soul" or "pet:" only.
 
 ## Data
 

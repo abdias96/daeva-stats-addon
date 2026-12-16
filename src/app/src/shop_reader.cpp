@@ -15,6 +15,8 @@ namespace {
 
 /// The shortest name one wrong letter is let through in.
 constexpr size_t kFuzzyLetters = 8;
+/// The fewest letters of a name cut short that are looked up.
+constexpr size_t kCutLetters = 5;
 /// Names lined up that make a list without the word "soul".
 constexpr size_t kListNames = 3;
 
@@ -31,6 +33,13 @@ struct Token {
     TextRect rect;
     size_t line;
     bool used;
+};
+
+/// A card's title after "Pet:".
+struct Title {
+    std::string letters;
+    TextRect rect;
+    bool cut{false};
 };
 
 struct Found {
@@ -122,6 +131,82 @@ size_t match_at(const std::vector<Token>& tokens, size_t at, bool fuzzy, uint32_
     return 0;
 }
 
+bool is_pet_word(std::string_view w) {
+    constexpr std::array<std::string_view, 2> kWords{"pet", "mascota"};
+    return any_of_words(w, kWords);
+}
+
+/// Whether a word ends in the dots of a name cut short. They are read as "...", "..,",
+/// or with an ellipsis or a low quote (E2 80 A6, E2 80 9E).
+bool ends_cut(std::string_view word) {
+    return word.ends_with('.') || word.ends_with(',') || word.ends_with("\xE2\x80\xA6") ||
+           word.ends_with("\xE2\x80\x9E");
+}
+
+/// The title that starts at line[at], a "Pet:", up to the next card's. No letters if
+/// nothing follows.
+Title title_at(const TextLine& line, size_t at) {
+    Title title;
+    title.rect = line[at].rect;
+    // "Pet:Klaw" may come as one word.
+    const std::string first = game::fold_name(line[at].text);
+    if (const size_t space = first.find(' '); space != std::string::npos) {
+        title.letters = without_spaces(first.substr(space + 1));
+        title.cut = ends_cut(line[at].text);
+    }
+    for (size_t i = at + 1; i < line.size() && !title.cut; ++i) {
+        const TextRect& r = line[i].rect;
+        if (r.x - title.rect.right() > 1.5f * std::max(r.h, title.rect.h)) break;
+        title.letters += without_spaces(game::fold_name(line[i].text));
+        title.rect = joined(title.rect, r);
+        title.cut = ends_cut(line[i].text);
+    }
+    return title;
+}
+
+/// The pets a title may be, two at most; none if more. Whole names go first, then names
+/// that start so, then both with one letter misread.
+std::vector<uint32_t> pets_titled(const Title& title) {
+    const std::string& read = title.letters;
+    for (const bool fuzzy : {false, true}) {
+        if (fuzzy && read.size() < kFuzzyLetters) break;
+        if (!title.cut) {
+            for (const Wanted& name : wanted_names()) {
+                if (fuzzy ? one_letter_apart(read, name.letters) : read == name.letters) return {name.pet_id};
+            }
+        }
+        // The dots may be missed, or the rest covered: then too the start may be enough.
+        if (read.size() < kCutLetters) continue;
+        std::vector<uint32_t> pets;
+        for (const Wanted& name : wanted_names()) {
+            if (name.letters.size() <= read.size()) continue;
+            const std::string_view start = std::string_view(name.letters).substr(0, read.size());
+            if (!(fuzzy ? one_letter_apart(read, start) : read == start)) continue;
+            if (std::find(pets.begin(), pets.end(), name.pet_id) == pets.end()) pets.push_back(name.pet_id);
+        }
+        if (pets.size() > 2) return {};
+        if (!pets.empty()) return pets;
+    }
+    return {};
+}
+
+/// The cards of the game's shop.
+std::vector<ShopMatch> find_cards(std::span<const TextLine> lines) {
+    std::vector<ShopMatch> cards;
+    for (const TextLine& line : lines) {
+        for (size_t i = 0; i < line.size(); ++i) {
+            const std::string folded = game::fold_name(line[i].text);
+            if (is_loot_word(folded)) break; // the chat: "Obtained Pet: Klaw"
+            if (!is_pet_word(std::string_view(folded).substr(0, folded.find(' ')))) continue;
+            const Title title = title_at(line, i);
+            const std::vector<uint32_t> pets = pets_titled(title);
+            if (pets.empty()) continue;
+            cards.push_back({pets[0], title.rect, pets.size() > 1 ? pets[1] : 0, true});
+        }
+    }
+    return cards;
+}
+
 bool near_line(const TextRect& a, const TextRect& b) {
     const float h = std::max(a.h, b.h);
     const float gap_y = std::max(a.y, b.y) - std::min(a.bottom(), b.bottom());
@@ -132,6 +217,8 @@ bool near_line(const TextRect& a, const TextRect& b) {
 } // namespace
 
 std::vector<ShopMatch> find_shop_rows(std::span<const TextLine> lines) {
+    if (std::vector<ShopMatch> cards = find_cards(lines); !cards.empty()) return cards;
+
     std::vector<Token> tokens;
     std::vector<TextRect> souls;
     std::vector<bool> loot(lines.size(), false);
@@ -158,7 +245,7 @@ std::vector<ShopMatch> find_shop_rows(std::span<const TextLine> lines) {
             uint32_t pet_id = 0;
             const size_t count = match_at(tokens, i, fuzzy, pet_id);
             if (count == 0) continue;
-            Found f{{pet_id, tokens[i].rect}, false, false};
+            Found f{{pet_id, tokens[i].rect, 0, false}, false, false};
             for (size_t k = i; k < i + count; ++k) {
                 tokens[k].used = true;
                 f.match.rect = joined(f.match.rect, tokens[k].rect);

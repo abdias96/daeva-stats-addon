@@ -105,13 +105,15 @@ HWND game_window_in_front(const std::vector<uint32_t>& game_pids) {
 }
 
 /// The part of the screen the shop's counts need: its rows, and room for the counts to
-/// their right. Not the whole game, which may then keep presenting straight to the screen.
+/// their right, or below for cards. Not the whole game, which may then keep presenting straight to the screen.
 RECT shop_labels_area(const app::win32::ShopReading& shop, float dpi_scale) {
     float left = shop.rows.front().rect.x;
     float top = shop.rows.front().rect.y;
     float right = left;
     float bottom = top;
+    float below = 0.0f;
     for (const app::ShopMatch& row : shop.rows) {
+        if (row.card) below = std::max(below, 3.0f * row.rect.h + 48.0f * dpi_scale);
         left = std::min(left, row.rect.x);
         top = std::min(top, row.rect.y);
         right = std::max(right, row.rect.right());
@@ -120,7 +122,7 @@ RECT shop_labels_area(const app::win32::ShopReading& shop, float dpi_scale) {
     const LONG margin = static_cast<LONG>(16.0f * dpi_scale);
     const LONG text = static_cast<LONG>(260.0f * dpi_scale);
     return {shop.area.left + static_cast<LONG>(left) - margin, shop.area.top + static_cast<LONG>(top) - margin,
-            shop.area.left + static_cast<LONG>(right) + text, shop.area.top + static_cast<LONG>(bottom) + margin};
+            shop.area.left + static_cast<LONG>(right) + text, shop.area.top + static_cast<LONG>(bottom + below) + margin};
 }
 
 /// Whether the game is running and in front (app::foreground_is_game), by process id

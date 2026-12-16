@@ -21,7 +21,7 @@ constexpr auto kIdle = 2000ms;
 constexpr auto kShop = 400ms;
 /// Below this height the picture is enlarged: the recognition misses small letters.
 constexpr int kSmallHeight = 1300;
-/// Lines about souls that go to the log, to see how the game words them.
+/// Lines about souls or pets that go to the log, to see how the game words them.
 constexpr size_t kMaxLogged = 40;
 
 /// A picture of a screen area: brightness bytes, `scale` times its size.
@@ -93,7 +93,7 @@ bool take_picture(const RECT& area, const std::vector<RECT>& covered, int max_si
     return ok;
 }
 
-/// Logs each line that speaks of souls once, and how many rows came of the picture.
+/// Logs each line that speaks of souls or pets once, and how many rows came of the picture.
 void log_lines(const std::vector<TextLine>& lines, size_t rows, std::set<std::string>& logged) {
     for (const TextLine& line : lines) {
         std::string text;
@@ -101,7 +101,10 @@ void log_lines(const std::vector<TextLine>& lines, size_t rows, std::set<std::st
         std::string lower = text;
         std::transform(lower.begin(), lower.end(), lower.begin(),
                        [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; });
-        if (lower.find("soul") == std::string::npos && lower.find("alma") == std::string::npos) continue;
+        if (lower.find("soul") == std::string::npos && lower.find("alma") == std::string::npos &&
+            lower.find("pet:") == std::string::npos && lower.find("mascota:") == std::string::npos) {
+            continue;
+        }
         if (logged.size() >= kMaxLogged || !logged.insert(text).second) continue;
         os::Logger::info("Soul shop: read \"" + text + "\" (" + std::to_string(rows) + " rows in view)");
     }

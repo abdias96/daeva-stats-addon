@@ -31,6 +31,16 @@ std::string shop_count_text(const pets::PetProgress& p) {
     return pet_level_text(p) + "  " + pet_souls_text(p) + "  " + std::to_string(p.to_max()) + " to MAX";
 }
 
+std::string card_count_text(const ShopMatch& card, const pets::PetBook& book) {
+    const auto souls = [](const pets::PetProgress& p) { return p.maxed() ? std::string("MAX") : pet_souls_text(p); };
+    const pets::PetProgress first = pets::progress_of(book, card.pet_id);
+    if (card.or_pet_id != 0) {
+        const pets::PetProgress second = pets::progress_of(book, card.or_pet_id);
+        if (second.level != first.level || second.souls != first.souls) return souls(first) + " or " + souls(second);
+    }
+    return first.maxed() ? "MAX" : souls(first) + "  " + std::to_string(first.to_max()) + " left";
+}
+
 PetLayout pet_layout(const pets::PetSnapshot& pets, const PetSettings& s) {
     PetLayout layout;
     layout.known = pets.known;
@@ -153,19 +163,43 @@ OverlayActions draw_pets(const PetFrameInput& in) {
     return out;
 }
 
+namespace {
+
+/// Where a card's count goes, in heights of its title below it: on the picture, clear
+/// of "Owned" above and "Sold Out" below.
+constexpr float kCardDrop = 2.1f;
+
+void label_box(ImDrawList* dl, ImVec2 at, ImVec2 size, float pad, float rounding) {
+    dl->AddRectFilled(ImVec2(at.x - pad, at.y - pad * 0.5f), ImVec2(at.x + size.x + pad, at.y + size.y + pad * 0.5f),
+                      IM_COL32(10, 12, 18, 235), rounding);
+}
+
+void draw_card_count(ImDrawList* dl, const ShopMatch& card, const pets::PetBook& book, ImVec2 origin) {
+    const std::string text = card_count_text(card, book);
+    const ImVec2 size = ImGui::CalcTextSize(text.c_str());
+    const ImVec2 at(card.rect.x + card.rect.w * 0.5f - origin.x - size.x * 0.5f,
+                    card.rect.bottom() - origin.y + kCardDrop * card.rect.h);
+    label_box(dl, at, size, size.y * 0.35f, size.y * 0.25f);
+    dl->AddText(at, u32(text == "MAX" ? colors::TextDim : colors::Good), text.c_str());
+}
+
+} // namespace
+
 void draw_shop_counts(std::span<const ShopMatch> rows, const pets::PetBook& book, float origin_x, float origin_y) {
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    const chrome::BoldScope bold;
     for (const ShopMatch& row : rows) {
+        if (row.card) {
+            draw_card_count(dl, row, book, ImVec2(origin_x, origin_y));
+            continue;
+        }
         const pets::PetProgress progress = pets::progress_of(book, row.pet_id);
         const std::string text = shop_count_text(progress);
-        const chrome::BoldScope bold;
         const ImVec2 size = ImGui::CalcTextSize(text.c_str());
         const float pad = size.y * 0.35f;
         const ImVec2 at(row.rect.right() - origin_x + 2.0f * pad,
                         row.rect.y - origin_y + (row.rect.h - size.y) * 0.5f);
-        dl->AddRectFilled(ImVec2(at.x - pad, at.y - pad * 0.5f),
-                          ImVec2(at.x + size.x + pad, at.y + size.y + pad * 0.5f), IM_COL32(10, 12, 18, 235),
-                          size.y * 0.25f);
+        label_box(dl, at, size, pad, size.y * 0.25f);
         dl->AddText(at, u32(progress.maxed() ? colors::TextDim : colors::Good), text.c_str());
     }
 }

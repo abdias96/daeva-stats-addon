@@ -6,6 +6,7 @@
 #include "pets/pet_plugin.hpp"
 #include "pets/pet_store.hpp"
 
+#include <algorithm>
 #include <initializer_list>
 #include <string>
 #include <utility>
@@ -163,6 +164,56 @@ TEST_CASE(ShopReader, FindsTheRowsInBothLanguages) {
     rows = app::find_shop_rows(spanish);
     TEST_ASSERT_EQ(rows.size(), size_t{1});
     TEST_ASSERT_EQ(rows[0].pet_id, kStatue);
+}
+
+TEST_CASE(ShopReader, ReadsTheCardsOfTheGamesShop) {
+    // As Windows read the game's own shop, 2560 x 720 enlarged 1.5 times.
+    const std::vector<app::TextLine> lines{
+        {{"Pet:", {1270, 298, 31, 14}}, {"Klaw", {1307, 298, 39, 14}}},
+        {{"Pet:", {1282, 606, 31, 14}}, {"Unstable", {1319, 605, 72, 15}}},
+        {{"Pet:", {1724, 375, 31, 14}}, {"Baby", {1761, 374, 41, 17}}, {"Odyte.\xE2\x80\x9E", {1806, 375, 59, 17}}},
+        {{"Pets", {1900, 73, 40, 13}}},
+        {{"Pet:", {1502, 354, 31, 14}}, {"Sparkie", {1540, 353, 61, 17}}},
+        {{"Pet:", {1526, 649, 31, 14}}, {"Ashen", {1563, 649, 50, 14}}, {"Lupy.\xE2\x80\x9E", {1619, 650, 51, 16}}},
+        {{"Pet:", {1995, 375, 32, 14}}, {"Swarm", {2033, 375, 56, 14}}},
+        {{"Pet:", {2238, 354, 32, 14}}, {"Harcon", {2276, 354, 58, 14}}},
+        {{"Pet:", {2167, 649, 31, 14}}, {"Drana", {2204, 649, 49, 14}}, {"Muta...", {2260, 649, 54, 14}}},
+        {{"Pet:", {2458, 298, 31, 14}}, {"Red", {2495, 298, 31, 14}}},
+        {{"Pet:", {2414, 606, 31, 14}}, {"Ashen", {2451, 606, 50, 14}}, {"Agrint", {2507, 606, 49, 17}}},
+    };
+    const auto rows = app::find_shop_rows(lines);
+    std::vector<uint32_t> ids;
+    for (const app::ShopMatch& row : rows) {
+        TEST_ASSERT(row.card);
+        ids.push_back(row.pet_id);
+    }
+    // "Red", half covered, may be several pets: it gets no count.
+    TEST_ASSERT_EQ(rows.size(), size_t{9});
+    TEST_ASSERT((std::vector<uint32_t>{ids[0], ids[1], ids[2], ids[3], ids[4], ids[5], ids[6], ids[8]} ==
+                 std::vector<uint32_t>{1005, 1117, 1008, 1006, 1132, 1013, 1077, 1208}));
+    // "Drana Muta..." is Drana Mutant Brute or Drana Mutant, and only it is in doubt.
+    TEST_ASSERT_EQ(std::min(rows[7].pet_id, rows[7].or_pet_id), 1153u);
+    TEST_ASSERT_EQ(std::max(rows[7].pet_id, rows[7].or_pet_id), 1179u);
+    TEST_ASSERT_EQ(std::count_if(rows.begin(), rows.end(), [](const auto& r) { return r.or_pet_id != 0; }), 1);
+    TEST_ASSERT_NEAR(rows[0].rect.w, 76.0f, 0.1f);
+}
+
+TEST_CASE(ShopReader, ACardNeedsATitle) {
+    TEST_ASSERT(app::find_shop_rows(std::vector<app::TextLine>{line({"Pet:"}, 20, 90)}).empty());
+    TEST_ASSERT(app::find_shop_rows(std::vector<app::TextLine>{line({"Pets", "show", "here"}, 20, 90)}).empty());
+    TEST_ASSERT(app::find_shop_rows(std::vector<app::TextLine>{line({"Obtained", "Pet:", "Klaw"}, 20, 90)}).empty());
+    const auto joined = app::find_shop_rows(std::vector<app::TextLine>{line({"Pet:Klaw"}, 20, 90)});
+    TEST_ASSERT_EQ(joined.size(), size_t{1});
+    TEST_ASSERT_EQ(joined[0].pet_id, 1005u);
+}
+
+TEST_CASE(ShopReader, ACardsCountSaysBothPetsWhenTheNameMayBeEither) {
+    pets::PetBook book;
+    book[1153] = {2, 57};
+    book[1005] = {3, 0};
+    TEST_ASSERT_EQ(app::card_count_text({1153, {}, 0, true}, book), std::string("57/75  18 left"));
+    TEST_ASSERT_EQ(app::card_count_text({1005, {}, 0, true}, book), std::string("MAX"));
+    TEST_ASSERT_EQ(app::card_count_text({1153, {}, 1179, true}, book), std::string("57/75 or 0/5"));
 }
 
 TEST_CASE(ShopReader, LetsOneWrongLetterThroughInALongName) {

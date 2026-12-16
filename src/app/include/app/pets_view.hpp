@@ -55,7 +55,12 @@ struct PetLayout {
 /// What is left is for the last level, since that is how many are worth buying.
 [[nodiscard]] std::string shop_count_text(const pets::PetProgress& p);
 
-/// Writes each row's count to the right of its name, over the soul shop. `origin_x` and
+/// The same for a card, which is narrow: "67/75  8 left", what is left being for MAX.
+/// The souls tell the level: 5, 25 and 75. With two pets the name may be, "67/75 or MAX".
+[[nodiscard]] std::string card_count_text(const ShopMatch& card, const pets::PetBook& book);
+
+/// Writes each row's count to the right of its name, or on the card's picture, over the
+/// soul shop. `origin_x` and
 /// `origin_y` are the window's corner on the game's picture, which the rows are in. A
 /// no-op where ImGui is not built.
 void draw_shop_counts(std::span<const ShopMatch> rows, const pets::PetBook& book, float origin_x, float origin_y);

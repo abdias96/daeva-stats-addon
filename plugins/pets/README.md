@@ -9,8 +9,8 @@ the top right of the app window's **Pets** page.
 ## The soul shop
 
 With **Shop counts** on, the plugin looks for pet names in the game's window and writes
-beside each one its level, its souls and how many are left for MAX ("Lv 2  67/75  8 to
-MAX"), or "MAX".
+on each card of the shop its souls and how many are left for MAX ("67/75  8 left"), or
+"MAX". Where pets come in rows, it writes beside the name ("Lv 2  67/75  8 to MAX").
 
 ![Four rows of a soul shop, each with its count to the right of the name](../../docs/images/overlay-soul-shop.png)
 
@@ -18,7 +18,9 @@ MAX"), or "MAX".
   recognition, on your PC. It needs a Windows language with text recognition installed.
   No picture is saved or sent.
 - Names are read in English and Spanish. A name misread is left without a count.
-- It has been tested on a simulated shop, not yet on the game's own.
+- The shop cuts long names short ("Pet: Drana Muta..."). When that may be two pets, the
+  card gets both counts ("57/75 or MAX"); when it may be more, none.
+- A card under one of the meter's overlays is not read. Move the overlay off the shop.
 
 ## The page
 

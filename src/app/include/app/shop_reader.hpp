@@ -30,13 +30,18 @@ using TextLine = std::vector<TextWord>;
 struct ShopMatch {
     uint32_t pet_id{0};
     TextRect rect;
+    /// The other pet a name cut short may be, or 0.
+    uint32_t or_pet_id{0};
+    /// A card of the shop, "Pet: Klaw" over its picture, not a row with room beside it.
+    bool card{false};
 };
 
 /**
  * @brief The pets a soul shop lists, from the text read off the game's window.
  *
- * The client's purchases are encrypted and the shop's stock is not known on the wire,
- * so the rows are found by their names, in English or Spanish. A name counts when
+ * Found by their names, in English or Spanish. The game's shop shows cards titled
+ * "Pet: Klaw", cut short when long ("Pet: Baby Odyle..."): a title that may be two
+ * pets gives both, one that may be more gives none. Elsewhere a name counts when
  * something says this is a list of souls: the word "soul" ("alma") in its line or
  * next to it, or three names lined up. Lines that tell of loot ("obtained") are
  * skipped: the chat has the same names. One wrong letter in a name of eight or more is

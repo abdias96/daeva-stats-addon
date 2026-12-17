@@ -78,6 +78,8 @@ struct CommandLine {
     bool elevated{false};
     /// `--capture windows`: Packet Monitor even where Npcap is installed.
     bool force_pktmon{false};
+    /// Started by Windows at sign-in (os::kAutoStartArg): the tray and overlays only.
+    bool autostart{false};
 };
 
 constexpr const char* kElevatedArg = "--elevated";
@@ -94,6 +96,8 @@ CommandLine parse_command_line() {
             cl.updated = true;
         } else if (arg == os::to_wide(kElevatedArg)) {
             cl.elevated = true;
+        } else if (arg == os::to_wide(os::kAutoStartArg)) {
+            cl.autostart = true;
         } else if (arg == L"--capture" && i + 1 < argc) {
             cl.force_pktmon = std::wstring(argv[++i]) == L"windows";
         } else if (arg == L"--replay" && i + 1 < argc) {
@@ -123,6 +127,7 @@ bool relaunch_for_capture(const CommandLine& cl) {
     std::vector<std::string> args{kElevatedArg};
     if (cl.force_pktmon) args.insert(args.end(), {"--capture", "windows"});
     if (cl.updated) args.emplace_back(app::RELAUNCH_ARG);
+    if (cl.autostart) args.emplace_back(os::kAutoStartArg);
     return os::launch_elevated(exe, args);
 }
 
@@ -205,6 +210,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     app::remove_update_leftovers(os::executable_dir());
     // An installed copy updated in place: Windows' app list shows the version it runs.
     os::refresh_install_entry(VERSION_STRING);
+    // A value written by an older build starts the window too, or a copy since moved:
+    // written again, it names this one and carries kAutoStartArg.
+    if (!cl.elevated && os::auto_start_enabled() && !os::set_auto_start(true)) {
+        os::Logger::warn("cannot refresh the start-with-Windows entry");
+    }
 
     const std::filesystem::path config_path = data / "config.json";
     app::AppSettings settings = app::load_settings(config_path);
@@ -303,7 +313,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     std::string app_error;
     const bool have_app = app_window.create(settings.window, app::win32::OverlayWindow::kIconResource, app_error);
     if (!have_app) os::Logger::error(app_error);
-    if (have_app && settings.window.open_at_start) app_window.show();
+    if (have_app && settings.window.open_at_start && !cl.autostart) app_window.show();
 
     os::TrayIcon tray;
     bool running = true;

@@ -7,8 +7,12 @@ namespace aion2::os {
 /// mock keeps it in memory.
 [[nodiscard]] bool auto_start_enabled();
 
-/// Writes the value (the running executable, quoted) or deletes it. False when the
-/// registry refused.
+/// The argument the value passes: started by Windows, the meter opens to the tray
+/// and its overlays, not its window.
+inline constexpr const char* kAutoStartArg = "--autostart";
+
+/// Writes the value (the running executable, quoted, then kAutoStartArg) or deletes
+/// it. False when the registry refused.
 bool set_auto_start(bool enabled);
 
 } // namespace aion2::os

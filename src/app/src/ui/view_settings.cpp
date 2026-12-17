@@ -24,7 +24,7 @@ namespace {
 void window_card(const AppFrameInput& in, AppActions& out) {
     begin_settings_card("##set_window", ICON_MONITOR, "WINDOW", colors::Accent);
     WindowSettings& w = in.settings->window;
-    setting_switch("Open this window at start", "Off, the meter starts in the tray.", &w.open_at_start, out);
+    setting_switch("Open this window at start", "Off, the meter starts in the tray. Started with Windows, it always does.", &w.open_at_start, out);
     setting_switch("Close to tray", "Closing the window hides it; the tray's Exit quits.", &w.close_to_tray, out);
     setting_switch("Notifications", "Tray notices: a capture that failed to start, a recording.",
                    &w.notifications, out);

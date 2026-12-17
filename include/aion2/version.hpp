@@ -7,8 +7,8 @@
 // plain preprocessor that rc.exe understands: no #pragma once, no C++.
 #define AION2_VERSION_MAJOR 0
 #define AION2_VERSION_MINOR 1
-#define AION2_VERSION_PATCH 12
-#define AION2_VERSION_STRING "0.1.12"
+#define AION2_VERSION_PATCH 13
+#define AION2_VERSION_STRING "0.1.13"
 
 #ifndef RC_INVOKED
 

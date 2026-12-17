@@ -56,7 +56,8 @@ bool set_auto_start(bool enabled) {
         const std::wstring exe = executable_path();
         if (!exe.empty()) {
             // Quoted: the folder may hold spaces.
-            const std::wstring value = L"\"" + exe + L"\"";
+            const std::string arg = kAutoStartArg;
+            const std::wstring value = L"\"" + exe + L"\" " + std::wstring(arg.begin(), arg.end());
             ok = RegSetValueExW(key, kValueName, 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
                                 static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
         }

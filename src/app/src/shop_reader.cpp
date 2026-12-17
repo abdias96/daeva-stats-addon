@@ -23,6 +23,16 @@ constexpr int kTitlePieces = 4;
 constexpr float kDotsWidth = 1.5f;
 /// Names lined up that make a list without the word "soul".
 constexpr size_t kListNames = 3;
+/// Readings in a row a card is kept through, and with no card read at all.
+constexpr uint16_t kMaxUnread = 8;
+constexpr uint16_t kEmptyKept = 1;
+/// The most words of a line of a dialog: a title or a button.
+constexpr size_t kDialogWords = 3;
+/// Lines with the same word that make a button of each card.
+constexpr long kPageButtons = 3;
+/// How far below its title a card's count is drawn, in heights of the title, and its
+/// own height (pets_view's kCardDrop).
+constexpr float kCountBelow = 3.2f;
 
 /// A name to look for: its letters with no spaces, since the recognition may split or
 /// join words.
@@ -329,6 +339,21 @@ std::vector<ShopMatch> find_shop_rows(std::span<const TextLine> lines) {
 }
 
 std::vector<ShopMatch> keep_unread_cards(const std::vector<ShopMatch>& previous, std::vector<ShopMatch> next) {
+    const auto aged = [](ShopMatch m) {
+        ++m.unread;
+        return m;
+    };
+    if (previous.empty() || !std::all_of(previous.begin(), previous.end(), [](const ShopMatch& m) { return m.card; })) {
+        return next;
+    }
+    if (next.empty()) {
+        // A whole reading missed: once. Twice is a closed shop.
+        if (std::any_of(previous.begin(), previous.end(), [](const ShopMatch& m) { return m.unread >= kEmptyKept; })) {
+            return next;
+        }
+        for (const ShopMatch& old : previous) next.push_back(aged(old));
+        return next;
+    }
     // The same title's box varies by a letter or two between readings.
     const auto same_place = [](const ShopMatch& a, const ShopMatch& b) {
         const float ax = a.rect.x + a.rect.w * 0.5f;
@@ -339,19 +364,76 @@ std::vector<ShopMatch> keep_unread_cards(const std::vector<ShopMatch>& previous,
     std::vector<ShopMatch> disputed;
     size_t again = 0;
     for (const ShopMatch& old : previous) {
-        if (!old.card) return next;
         const auto at = std::find_if(next.begin(), next.end(), [&](const ShopMatch& m) { return same_place(old, m); });
-        if (at == next.end()) missing.push_back(old);
-        else if (at->pet_id == old.pet_id) ++again;
-        else if (at->pet_id != old.or_pet_id && at->or_pet_id != old.pet_id) disputed.push_back(*at);
+        if (at == next.end()) {
+            if (old.unread < kMaxUnread) missing.push_back(aged(old));
+        } else if (at->pet_id == old.pet_id) {
+            ++again;
+        } else if (at->pet_id != old.or_pet_id && at->or_pet_id != old.pet_id) {
+            disputed.push_back(*at);
+        }
     }
-    if (again == 0 || again * 2 < previous.size()) return next;
+    // Another page puts other pets where these were.
+    if (again == 0 || again <= disputed.size()) return next;
     // Same page, another pet on the same card: one of the two readings is wrong.
     std::erase_if(next, [&](const ShopMatch& m) {
         return std::any_of(disputed.begin(), disputed.end(), [&](const ShopMatch& d) { return same_place(d, m); });
     });
     next.insert(next.end(), missing.begin(), missing.end());
     return next;
+}
+
+TextRect find_shop_dialog(std::span<const TextLine> lines) {
+    constexpr std::array<std::string_view, 12> kWords{"purchase", "buy",      "quantity", "cancel",
+                                                      "confirm",  "comprar",  "compra",   "cantidad",
+                                                      "cancelar", "confirmar", "adquirir", "purchased"};
+    struct Said {
+        std::string word;
+        TextRect rect;
+    };
+    std::vector<Said> said;
+    for (const TextLine& line : lines) {
+        if (line.empty() || line.size() > kDialogWords) continue; // a sentence: the chat, a tip
+        TextRect rect = line.front().rect;
+        std::string word;
+        for (const TextWord& w : line) {
+            rect = joined(rect, w.rect);
+            const std::string folded = game::fold_name(w.text);
+            for (size_t from = 0; from < folded.size() && word.empty();) {
+                const size_t to = std::min(folded.find(' ', from), folded.size());
+                if (any_of_words(std::string_view(folded).substr(from, to - from), kWords)) {
+                    word = folded.substr(from, to - from);
+                }
+                from = to + 1;
+            }
+        }
+        if (!word.empty()) said.push_back({word, rect});
+    }
+    TextRect dialog;
+    float line_h = 0.0f;
+    for (const Said& s : said) {
+        const auto times = std::count_if(said.begin(), said.end(), [&](const Said& o) { return o.word == s.word; });
+        if (times >= kPageButtons) continue;
+        dialog = dialog.w > 0.0f ? joined(dialog, s.rect) : s.rect;
+        line_h = std::max(line_h, s.rect.h);
+    }
+    // The dialog's edge lies beyond its words.
+    if (dialog.w > 0.0f) dialog = {dialog.x - line_h, dialog.y - line_h, dialog.w + 2.0f * line_h, dialog.h + 2.0f * line_h};
+    return dialog;
+}
+
+std::vector<ShopMatch> clear_of(std::vector<ShopMatch> rows, const TextRect& dialog) {
+    if (dialog.w <= 0.0f) return rows;
+    // The count is drawn below its card's title.
+    const TextRect& around = dialog;
+    std::erase_if(rows, [&](const ShopMatch& row) {
+        const TextRect spot = row.card ? TextRect{row.rect.x - 2.0f * row.rect.h, row.rect.y,
+                                                  row.rect.w + 4.0f * row.rect.h, (kCountBelow + 1.0f) * row.rect.h}
+                                       : row.rect;
+        return spot.x < around.right() && around.x < spot.right() && spot.y < around.bottom() &&
+               around.y < spot.bottom();
+    });
+    return rows;
 }
 
 } // namespace aion2::app

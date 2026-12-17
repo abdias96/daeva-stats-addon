@@ -29,7 +29,7 @@ constexpr std::array<float, 3> kTinyScales{1.75f, 3.0f, 2.25f};
 constexpr std::array<float, 3> kSmallScales{1.75f, 1.25f, 2.0f};
 constexpr std::array<float, 3> kLargeScales{1.0f, 1.25f, 1.5f};
 /// Lines about souls or pets that go to the log, to see how the game words them.
-constexpr size_t kMaxLogged = 40;
+constexpr size_t kMaxLogged = 100;
 
 /// A picture of a screen area: brightness bytes, `scale` times its size.
 struct Picture {
@@ -109,7 +109,11 @@ void log_lines(const std::vector<TextLine>& lines, size_t rows, std::set<std::st
         std::transform(lower.begin(), lower.end(), lower.begin(),
                        [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; });
         if (lower.find("soul") == std::string::npos && lower.find("alma") == std::string::npos &&
-            lower.find("pet:") == std::string::npos && lower.find("mascota:") == std::string::npos) {
+            lower.find("pet:") == std::string::npos && lower.find("mascota:") == std::string::npos &&
+            (line.size() > 3 ||
+             (lower.find("buy") == std::string::npos && lower.find("purchase") == std::string::npos &&
+              lower.find("compra") == std::string::npos && lower.find("cancel") == std::string::npos &&
+              lower.find("quantity") == std::string::npos && lower.find("cantidad") == std::string::npos))) {
             continue;
         }
         if (logged.size() >= kMaxLogged || !logged.insert(text).second) continue;
@@ -187,15 +191,17 @@ void ScreenText::run() {
             lock.unlock();
 
             ShopReading next;
+            TextRect dialog;
             Picture picture;
             std::vector<TextLine> lines;
             if (client_area(game, next.area) && take_picture(next.area, covered, recognizer.max_side(), turn++, picture) &&
                 recognizer.read(picture.gray, picture.width, picture.height, lines, error)) {
+                const auto unscaled = [&](const TextRect& r) {
+                    return TextRect{r.x / picture.scale, r.y / picture.scale, r.w / picture.scale, r.h / picture.scale};
+                };
                 next.rows = find_shop_rows(lines);
-                for (ShopMatch& row : next.rows) {
-                    row.rect = {row.rect.x / picture.scale, row.rect.y / picture.scale, row.rect.w / picture.scale,
-                                row.rect.h / picture.scale};
-                }
+                for (ShopMatch& row : next.rows) row.rect = unscaled(row.rect);
+                dialog = unscaled(find_shop_dialog(lines));
                 std::erase_if(next.rows, [&](const ShopMatch& row) {
                     const POINT middle{next.area.left + static_cast<LONG>(row.rect.x + row.rect.w * 0.5f),
                                        next.area.top + static_cast<LONG>(row.rect.y + row.rect.h * 0.5f)};
@@ -211,10 +217,18 @@ void ScreenText::run() {
             lock.lock();
             // Asked to stop meanwhile: what was read is of a window no longer in front.
             if (m_game != game) continue;
+            const bool shop_before = !m_reading.rows.empty();
             if (EqualRect(&next.area, &m_reading.area)) {
                 next.rows = keep_unread_cards(m_reading.rows, std::move(next.rows));
             }
-            const auto pause = next.rows.empty() ? kIdle : kShop;
+            // A dialog to buy a pet over the cards: their counts would be drawn over it.
+            next.rows = clear_of(std::move(next.rows), dialog);
+            const bool dialog_open = dialog.w > 0.0f && shop_before;
+            if (dialog_open != m_dialog_open) {
+                m_dialog_open = dialog_open;
+                os::Logger::info(dialog_open ? "Soul shop: a dialog is open over it" : "Soul shop: the dialog closed");
+            }
+            const auto pause = next.rows.empty() && !dialog_open ? kIdle : kShop;
             m_reading = std::move(next);
             m_wake.wait_for(lock, pause, [&] { return m_stop || m_game != game; });
         }

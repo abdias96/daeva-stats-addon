@@ -282,10 +282,58 @@ TEST_CASE(ShopReader, KeepsACardTheNextReadingMissesWhileThePageStands) {
     const app::ShopMatch b{1006, {1001, 236, 66, 11}, 0, true};
     const app::ShopMatch c{1008, {1149, 250, 94, 11}, 0, true};
     TEST_ASSERT_EQ(app::keep_unread_cards({a, b, c}, {a, b}).size(), size_t{3});
-    // Another page: one card in a place of before is not enough, and none is a closed shop.
+    // Another page: one card in a place of before is not enough.
     const app::ShopMatch other{1013, {1001, 236, 66, 11}, 0, true};
     TEST_ASSERT_EQ(app::keep_unread_cards({a, b, c}, {a, other}).size(), size_t{2});
-    TEST_ASSERT(app::keep_unread_cards({a, b, c}, {}).empty());
+    // One card read again of three is enough while nothing contradicts it.
+    TEST_ASSERT_EQ(app::keep_unread_cards({a, b, c}, {c}).size(), size_t{3});
+}
+
+TEST_CASE(ShopReader, AReadingWithNoCardKeepsThemOnceOnly) {
+    const app::ShopMatch a{1005, {846, 199, 51, 9}, 0, true};
+    const app::ShopMatch b{1006, {1001, 236, 66, 11}, 0, true};
+    const auto once = app::keep_unread_cards({a, b}, {});
+    TEST_ASSERT_EQ(once.size(), size_t{2});
+    TEST_ASSERT(app::keep_unread_cards(once, {}).empty());
+    // Read again, the count of missed readings starts over.
+    TEST_ASSERT_EQ(app::keep_unread_cards(once, {a, b})[0].unread, uint16_t{0});
+}
+
+TEST_CASE(ShopReader, ACardUnreadForLongGoes) {
+    const app::ShopMatch a{1005, {846, 199, 51, 9}, 0, true};
+    const app::ShopMatch b{1006, {1001, 236, 66, 11}, 0, true};
+    std::vector<app::ShopMatch> rows{a, b};
+    for (int i = 0; i < 20; ++i) rows = app::keep_unread_cards(rows, {a});
+    TEST_ASSERT_EQ(rows.size(), size_t{1});
+}
+
+TEST_CASE(ShopReader, FindsTheDialogToBuyAPet) {
+    // The cards, and over them a dialog: its title, the pet, a quantity and two buttons.
+    const std::vector<app::TextLine> lines{
+        line({"Pet:", "Klaw"}, 100, 100),        line({"Pet:", "Sparkie"}, 400, 100),
+        line({"Pet:", "Swarm"}, 320, 380),       line({"Purchase"}, 300, 250),
+        line({"Pet:", "Harcon"}, 300, 300),      line({"Quantity", "1"}, 300, 340),
+        line({"Cancel"}, 300, 420),              line({"Buy"}, 420, 420),
+        line({"Player:", "anyone", "buy", "souls?"}, 20, 900),
+    };
+    const app::TextRect dialog = app::find_shop_dialog(lines);
+    TEST_ASSERT_NEAR(dialog.x, 280.0f, 0.1f);
+    TEST_ASSERT_NEAR(dialog.y, 230.0f, 0.1f);
+    TEST_ASSERT_NEAR(dialog.bottom(), 460.0f, 0.1f);
+    // Only the cards clear of it keep their counts: Klaw and Sparkie.
+    const auto rows = app::clear_of(app::find_shop_rows(lines), dialog);
+    TEST_ASSERT_EQ(rows.size(), size_t{2});
+    for (const auto& row : rows) TEST_ASSERT(row.pet_id == 1005u || row.pet_id == 1006u);
+}
+
+TEST_CASE(ShopReader, AButtonOnEachCardIsNoDialog) {
+    const std::vector<app::TextLine> lines{
+        line({"Pet:", "Klaw"}, 100, 100), line({"Buy"}, 100, 160),
+        line({"Pet:", "Swarm"}, 300, 100), line({"Buy"}, 300, 160),
+        line({"Pet:", "Sparkie"}, 500, 100), line({"Buy"}, 500, 160),
+    };
+    TEST_ASSERT(app::find_shop_dialog(lines).w == 0.0f);
+    TEST_ASSERT_EQ(app::clear_of(app::find_shop_rows(lines), app::find_shop_dialog(lines)).size(), size_t{3});
 }
 
 TEST_CASE(ShopReader, DropsACardTwoReadingsDisagreeOn) {

@@ -57,6 +57,8 @@ private:
     std::vector<RECT> m_covered;
     std::vector<RECT> m_own;
     ShopReading m_reading;
+    /// Whether a dialog was over the shop at the last reading: the loop's own.
+    bool m_dialog_open{false};
     std::string m_error;
     bool m_stop{false};
 };

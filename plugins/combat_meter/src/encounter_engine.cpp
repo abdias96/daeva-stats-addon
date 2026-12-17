@@ -27,6 +27,16 @@ constexpr Micros kHpSettle = 500'000;
 /// A boss's last HP figure before its death, at most this share of its max for the
 /// death to be a kill: every kill seen came from 10% or less (fell_to_it).
 constexpr uint64_t kFellPercent = 25;
+/// A boss back at full HP from this share of its max or less has reset.
+constexpr uint64_t kResetFromPercent = 99;
+/// How near a reset everyone must have been dead for it to be a wipe. Ketu went back
+/// to full 0.1 s after the last of the party died.
+constexpr Micros kWipeToReset = 10'000'000;
+/// A wipe ends the fight this long after the reset, past the hits in flight.
+constexpr Micros kResetSettle = 2'000'000;
+/// A boss left alone this long at full HP was reset, and the next hit is a new pull;
+/// one hit again sooner only healed.
+constexpr Micros kNewPullGap = 5'000'000;
 
 [[nodiscard]] uint64_t grew(uint64_t now, uint64_t then) noexcept { return now >= then ? now - then : 0; }
 
@@ -299,6 +309,17 @@ void EncounterEngine::credit(EntityId actor, EntityId target, uint64_t amount, u
     // only the local player in the open world.
     if (!m_registry.in_party(player)) return;
 
+    // The boss reset and they are back at it: another pull, with its own fight.
+    if (m_fight && direct != nullptr) {
+        if (const auto it = m_fight->resets.find(enemy); it != m_fight->resets.end() && boss_of(*m_fight).id == enemy) {
+            if (ts >= it->second + kNewPullGap) {
+                finish(wiped_on(*m_fight, enemy) ? EndReason::Wipe : EndReason::Idle, ts);
+            } else if (ts > it->second + kHpSettle) {
+                m_fight->resets.erase(it);
+            }
+        }
+    }
+
     if (!m_fight) {
         if (direct == nullptr) return;  // a tick alone never starts a fight
         // The meter started mid-visit: its first fight opens one.
@@ -412,7 +433,8 @@ void EncounterEngine::on_values(const proto::RemainingHp& v, Micros ts) {
     const bool fell = v.hp != 0 || fell_to_it(v.id, before);
     m_registry.on_hp(v.id, v.hp);
     m_hp_loss[v.id].observe(v.hp);
-    if (fell) {
+    // A reset is no part of the pull: its line ends where the party left the boss.
+    if (fell && !note_reset(v.id, v.hp, before, ts)) {
         sample_hp(v.id, v.hp, before, ts);
         note_hp_when_hit(v.id, ts);
     }
@@ -424,6 +446,22 @@ void EncounterEngine::on_values(const proto::RemainingHp& v, Micros ts) {
     } else {
         note_alive(v.id, ts);
     }
+}
+
+bool EncounterEngine::note_reset(EntityId id, uint64_t hp, std::optional<uint64_t> before, Micros ts) {
+    if (!m_fight || !before || !m_fight->enemies.contains(id) || !back_to_full(id, hp)) return false;
+    const Actor* a = m_registry.find(id);
+    if (a->max_hp < m_settings.boss_min_max_hp || *before * 100 > a->max_hp * kResetFromPercent) return false;
+    m_fight->resets[id] = ts;
+    return true;
+}
+
+bool EncounterEngine::wiped_on(const Fight& fight, EntityId id) const {
+    const auto it = fight.resets.find(id);
+    if (it == fight.resets.end() || fight.all_down_ts == 0) return false;
+    const Micros reset = it->second;
+    const Micros down = fight.all_down_ts;
+    return (reset > down ? reset - down : down - reset) <= kWipeToReset;
 }
 
 bool EncounterEngine::fell_to_it(EntityId id, std::optional<uint64_t> last_figure) const {
@@ -446,8 +484,9 @@ void EncounterEngine::on_death(EntityId id, Micros ts, bool fell) {
         return;
     }
     record_death(id, ts);
-    if (m_settings.wipe_detection && m_registry.side(who) == Side::Player && party_wiped(*m_fight)) {
-        finish(EndReason::Wipe, ts);
+    if (m_registry.side(who) == Side::Player && party_wiped(*m_fight)) {
+        m_fight->all_down_ts = ts;
+        if (m_settings.wipe_detection) finish(EndReason::Wipe, ts);
     }
 }
 
@@ -496,6 +535,11 @@ void EncounterEngine::check_end(Micros now) {
             return;
         }
         m_fight->boss_killed = false;
+    }
+    if (boss.present() && boss.is_boss && !boss.killed && wiped_on(f, boss.id) &&
+        now >= f.resets.at(boss.id) + kResetSettle) {
+        finish(EndReason::Wipe, now);
+        return;
     }
     const bool boss_standing = boss.present() && boss.is_boss && !boss.killed;
     const double idle = boss_standing ? m_settings.boss_idle_timeout_s : m_settings.idle_timeout_s;

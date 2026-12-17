@@ -178,6 +178,11 @@ private:
         /// once no one is left, seconds before the fight times out; the fight ends
         /// with what they left it at, not with that.
         std::unordered_map<EntityId, HpNow> hp_when_hit;
+        /// Boss-sized enemies whose HP went back to full after the party had brought
+        /// it down, and when: until a hit of theirs right after says they fight on.
+        std::unordered_map<EntityId, Micros> resets;
+        /// When everyone in the fight was last dead at once; 0 for never.
+        Micros all_down_ts{0};
         /// What landed on each party member, for the recap of a death, and the
         /// character it landed on: an id the server hands on starts a new one.
         struct Recap {
@@ -217,6 +222,11 @@ private:
     /// down to at most 10% of its max first, in every one seen; one gone from higher
     /// is a reset or a despawn, as a wipe sends.
     [[nodiscard]] bool fell_to_it(EntityId id, std::optional<uint64_t> last_figure) const;
+    /// Whether `hp` for `id` is a boss resetting: full, from below what the party
+    /// left it at. Notes it in the fight.
+    bool note_reset(EntityId id, uint64_t hp, std::optional<uint64_t> before, Micros ts);
+    /// The party all died and the boss `id` went back to full: the pull is over.
+    [[nodiscard]] bool wiped_on(const Fight& fight, EntityId id) const;
     void on_map(const proto::MapLoad& m, uint32_t connection, Micros ts);
     /// 02 38: a player's own press counts in the fight, by skill. Procs, pulses and
     /// summons' skills do not, and a press never starts or extends a fight.

@@ -384,6 +384,74 @@ TEST_CASE(Engine, AResetInTheInstantOfTheLastHitsIsNotWhatTheyLeft) {
     TEST_ASSERT_EQ(line.back(), uint16_t{220});
 }
 
+TEST_CASE(Engine, EveryoneDeadAndTheBossBackAtFullIsAWipe) {
+    // Ketu: the last two died, and 0.1 s later its HP was its max. They pulled again
+    // before the fight would have timed out.
+    EncounterEngine e = setup();
+    e.on_event(ev(at_s(1), hit(kMe, kBoss, 1'000'000)));
+    e.on_event(ev(at_s(1), hit(kAlly, kBoss, 1'000'000)));
+    e.on_event(ev(at_s(1), hp(kBoss, 3'000'000)));
+    e.on_event(ev(at_s(10), hit(kAlly, kBoss, 1'000)));
+    e.on_event(ev(at_s(20), hit(kMe, kBoss, 1'500'000)));
+    e.on_event(ev(at_s(20), hp(kBoss, 1'500'000)));
+    e.on_event(ev(at_s(20.1), hp(kMe, 0)));
+    e.on_event(ev(at_s(20.1), hp(kAlly, 0)));
+    e.on_event(ev(at_s(20.2), hp(kBoss, kBossHp)));
+    // A hit in flight starts nothing.
+    e.on_event(ev(at_s(20.3), hit(kMe, kBoss, 1'000)));
+    TEST_ASSERT(e.in_fight());
+    e.tick(at_s(23));
+    TEST_ASSERT_FALSE(e.in_fight());
+    const FightSummary s = e.take_finished().at(0);
+    TEST_ASSERT(s.end_reason == EndReason::Wipe);
+    TEST_ASSERT_EQ(s.boss.hp, uint64_t{1'500'000});
+    TEST_ASSERT_EQ(s.detail->timeline.boss_hp.permille.back(), uint16_t{300});
+    e.on_event(ev(at_s(45), hp(kMe, 9'000)));
+    e.on_event(ev(at_s(48), hit(kMe, kBoss, 500'000)));
+    e.on_event(ev(at_s(48), hp(kBoss, 4'500'000)));
+    TEST_ASSERT_EQ(e.current().total_damage, uint64_t{500'000});
+    TEST_ASSERT_EQ(e.current().boss.hp, uint64_t{4'500'000});
+}
+
+TEST_CASE(Engine, EveryoneDeadWithTheBossStillHurtIsNoWipe) {
+    EncounterEngine e = setup();
+    e.on_event(ev(at_s(1), hit(kMe, kBoss, 1'000'000)));
+    e.on_event(ev(at_s(1), hit(kAlly, kBoss, 1'000'000)));
+    e.on_event(ev(at_s(1), hp(kBoss, 3'000'000)));
+    e.on_event(ev(at_s(5), hp(kMe, 0)));
+    e.on_event(ev(at_s(5), hp(kAlly, 0)));
+    e.on_event(ev(at_s(6), hp(kMe, 9'000)));
+    e.tick(at_s(12));
+    e.on_event(ev(at_s(13), hit(kMe, kBoss, 1'000'000)));
+    TEST_ASSERT_EQ(e.current().total_damage, uint64_t{3'000'000});
+    TEST_ASSERT(e.take_finished().empty());
+}
+
+TEST_CASE(Engine, AHitOnABossThatResetWithSomeoneStandingIsANewPull) {
+    EncounterEngine e = setup();
+    e.on_event(ev(at_s(1), hit(kMe, kBoss, 3'000'000)));
+    e.on_event(ev(at_s(1), hp(kBoss, 2'000'000)));
+    e.on_event(ev(at_s(4), hp(kBoss, kBossHp)));
+    e.on_event(ev(at_s(15), hit(kMe, kBoss, 100'000)));
+    const std::vector<FightSummary> done = e.take_finished();
+    TEST_ASSERT_EQ(done.size(), size_t{1});
+    TEST_ASSERT(done[0].end_reason == EndReason::Idle);
+    TEST_ASSERT_EQ(done[0].boss.hp, uint64_t{2'000'000});
+    TEST_ASSERT_EQ(e.current().total_damage, uint64_t{100'000});
+}
+
+TEST_CASE(Engine, ABossHealingToFullWhileTheyHitItGoesOn) {
+    EncounterEngine e = setup();
+    e.on_event(ev(at_s(1), hit(kMe, kBoss, 3'000'000)));
+    e.on_event(ev(at_s(1), hp(kBoss, 2'000'000)));
+    e.on_event(ev(at_s(4), hp(kBoss, kBossHp)));
+    e.on_event(ev(at_s(5), hit(kMe, kBoss, 100'000)));
+    e.on_event(ev(at_s(5), hp(kBoss, 4'900'000)));
+    e.on_event(ev(at_s(12), hit(kMe, kBoss, 100'000)));
+    TEST_ASSERT(e.take_finished().empty());
+    TEST_ASSERT_EQ(e.current().total_damage, uint64_t{3'200'000});
+}
+
 TEST_CASE(Engine, ABossNeverSeenSpawningStaysTheBossThroughItsAdds) {
     // The meter started after the boss spawned; the adds it calls name it as owner.
     constexpr EntityId kUnseenBoss = 51076;

@@ -32,7 +32,7 @@ fight with known hit numbers (README, "Recording a capture"). Put it in
     after the heartbeat.
   - Fix it in `opcodes.hpp`, the only place opcodes are spelled.
 - **An opcode is present but `failed`:** its layout changed. Dump it (`--dump`) and
-  follow `.claude/skills/decode-capture` step 3.
+  follow `docs/procedures/decode-capture.md` step 3.
 
 ## 3. Refresh the skill names
 

@@ -16,7 +16,7 @@ Usage:
                                             status-effect list pages saved in DIR
                                             (*.json)
 
-The import reads pages you downloaded yourself (see .claude/skills/after-game-patch):
+The import reads pages you downloaded yourself (see docs/procedures/after-game-patch.md):
 this script never touches the network.
 """
 import argparse

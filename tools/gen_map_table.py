@@ -25,7 +25,7 @@ aion2.app's pages do not give, its tier from the record's difficulty.
 
 The import rewrites the rows above the TSV's "# By hand" line and keeps that line and
 everything after it. It reads pages you downloaded yourself (see
-.claude/skills/after-game-patch): this script never touches the network.
+docs/procedures/after-game-patch.md): this script never touches the network.
 """
 import argparse
 import datetime

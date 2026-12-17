@@ -28,7 +28,7 @@ questlog.gg's record is the source: aion2.app's Brawler pages lost their names a
 specialties (2026-11), so they filed every Brawler stigma as an active skill and
 left out its cuts. aion2.app still gives the skills questlog.gg does not carry
 (Dodge, the Elementalist's spirits). The import reads pages you downloaded yourself
-(see .claude/skills/after-game-patch): this script never touches the network.
+(see docs/procedures/after-game-patch.md): this script never touches the network.
 """
 import argparse
 import datetime

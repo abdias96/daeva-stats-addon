@@ -21,7 +21,7 @@ a plugin:
 - [`plugins/pvp/AGENTS.md`](plugins/pvp/AGENTS.md): kills, deaths and assists against
   other players, and the points each earned or cost.
 
-Occasional procedures are skills under `.claude/skills/`:
+Occasional procedures are written up under `docs/procedures/`:
 - `decode-capture`: check and fix the decoder against a real capture. The decoder
   has not been through this yet.
 - `after-game-patch`: the game updated, and the opcodes or layouts moved.

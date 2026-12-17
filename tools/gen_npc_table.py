@@ -21,7 +21,7 @@ summons (2,920,xxx) aion2.app leaves out. A query returns at most 1,000 of its
 hold fewer than the whole. Its developers' identifiers (M_Summon_Kashapa_01_V01_018)
 are no name to show, and are skipped.
 
-The import reads pages you downloaded yourself (see .claude/skills/after-game-patch):
+The import reads pages you downloaded yourself (see docs/procedures/after-game-patch.md):
 this script never touches the network.
 """
 import argparse

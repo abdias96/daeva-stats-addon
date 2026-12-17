@@ -23,7 +23,7 @@ Usage:
   python3 tools/gen_icon_sheet.py --check         fail if the .inc's index no longer
                                                   matches the TSV (make test)
 
-Download what --urls lists yourself (see .claude/skills/after-game-patch): this script
+Download what --urls lists yourself (see docs/procedures/after-game-patch.md): this script
 never touches the network. Building needs Pillow with WebP; --check and --urls do not.
 """
 import argparse

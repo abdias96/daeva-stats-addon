@@ -22,7 +22,7 @@ weapon, the Elementalist's spirits, and skills no class's tree shows.
 
 The import rewrites the rows above the TSV's "# By hand" line and keeps that line and
 everything after it. It reads pages you downloaded yourself (see
-.claude/skills/after-game-patch): this script never touches the network.
+docs/procedures/after-game-patch.md): this script never touches the network.
 """
 import argparse
 import datetime

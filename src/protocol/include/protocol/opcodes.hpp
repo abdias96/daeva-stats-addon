@@ -10,7 +10,7 @@ namespace aion2::proto {
 ///
 /// The one place opcodes are spelled. A game patch that renumbers them changes
 /// this file and nothing else; `aion2meter-replay --opcodes` on a fresh capture
-/// shows which moved (.claude/skills/after-game-patch).
+/// shows which moved (docs/procedures/after-game-patch.md).
 namespace opcode {
 inline constexpr uint16_t Heartbeat = 0x0036;
 inline constexpr uint16_t Pong = 0x0336;

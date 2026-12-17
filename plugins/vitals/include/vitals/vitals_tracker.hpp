@@ -77,7 +77,8 @@ struct VitalsSnapshot {
 /**
  * @brief The local player's own figures, their target's and their party's.
  *
- * - **Own figures** are 00 8D's, kinds 1 and 3. A map load sends the maximums, and
+ * - **Own figures** are 00 8D's, kinds 1 and 3, and kind 2 for the HP each hit and
+ *   heal leaves. A map load sends the maximums, and
  *   not every time, so each is kept until the next or until another character.
  * - **The target** is not sent: it is the last enemy the local player pressed a skill
  *   on (02 38, mode 2), or hit while they had pressed on none for kPressHolds. So a
@@ -129,8 +130,14 @@ private:
     struct Member {
         Gauge hp;
         Gauge mp;
+        /// Kept once known: one out of view is no longer in the book.
+        std::string name;
+        game::AionClass cls{game::AionClass::Unknown};
     };
 
+    /// Takes the names the book has, then drops those the roster no longer lists.
+    void check_party();
+    void name_member(EntityId id, Member& member) const;
     void on_values(const proto::RemainingHp& values, uint32_t connection, Micros ts);
     void follow(const game::BookChange& change, EntityId named, Micros ts);
     void aim(EntityId id, Micros ts, bool pressed);

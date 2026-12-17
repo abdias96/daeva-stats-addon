@@ -1003,6 +1003,34 @@ TEST_CASE(Parser, PartyScanSkipsOneLetterLookAlikes) {
     TEST_ASSERT_EQ(roster.members[1].name, std::string("Lumiel"));
 }
 
+// One who left a group keeps an empty slot, counted as the others are.
+TEST_CASE(Parser, PartySlotsLeftEmpty) {
+    PacketParser p;
+    Bytes body = party_body({"Ariel", "Lumiel"});
+    const size_t count_at = 4 + 1 + 4 + 1 + 4 + 2 + 8 + 3;
+    body[count_at] = 5;
+    const auto vacant = [](uint8_t slot) {
+        Bytes b(37, 0x00);
+        b[1] = slot;
+        b[23] = 0x04;
+        return b;
+    };
+    const auto put = [&body](size_t at, const Bytes& b) {
+        body.insert(body.begin() + static_cast<std::ptrdiff_t>(at), b.begin(), b.end());
+    };
+    put(body.size(), vacant(5));
+    const Bytes lumiel = bytes_of("Lumiel");
+    const auto at = std::search(body.begin(), body.end(), lumiel.begin(), lumiel.end()) - body.begin();
+    const size_t second = static_cast<size_t>(at) - 11;
+    put(second, vacant(3));
+    put(second, vacant(2));
+    const auto& roster = only<PartyRoster>(parse_one(p, opcode::PartyRoster, body));
+    TEST_ASSERT_EQ(roster.members.size(), size_t{2});
+    TEST_ASSERT_EQ(roster.members[0].name, std::string("Ariel"));
+    TEST_ASSERT_EQ(roster.members[1].name, std::string("Lumiel"));
+    TEST_ASSERT_EQ(p.stats().failed, uint64_t{0});
+}
+
 // --- Heartbeat (00 36) ---
 
 // The parser's heartbeat is the decoder's: no flag, an 8-byte body, a time near the

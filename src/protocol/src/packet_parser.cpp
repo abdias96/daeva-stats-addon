@@ -42,6 +42,8 @@ constexpr uint64_t kMaxPets = 2'000;
 constexpr uint32_t kMaxPetLevel = 3;
 constexpr uint32_t kMaxPetSouls = 100'000;
 constexpr size_t kPartyMemberPrefix = 10;  // mask, slot, account u64
+/// After an empty slot's mask and slot: account, name length, class, level and gear.
+constexpr size_t kPartyVacantZeros = 8 + 1 + 4 + 4 + 4;
 /// 00 8D kinds, and the stats that are current and max HP.
 constexpr uint8_t kValuesSelf = 1;
 constexpr uint8_t kValuesOther = 2;
@@ -428,6 +430,15 @@ std::optional<BuffApplied> read_buff(ByteReader& r, bool renewed) {
     return b;
 }
 
+/// Whether the record at `at` is the place of one who left a group: its slot's
+/// number and nothing else.
+bool vacant_slot(std::span<const uint8_t> body, size_t at, uint64_t count) {
+    if (at + 2 + kPartyVacantZeros > body.size()) return false;
+    if (body[at] != 0 || body[at + 1] == 0 || body[at + 1] > count) return false;
+    const auto rest = body.subspan(at + 2, kPartyVacantZeros);
+    return std::all_of(rest.begin(), rest.end(), [](uint8_t b) { return b == 0; });
+}
+
 std::optional<PartyRoster> read_party(std::span<const uint8_t> body) {
     ByteReader r(body);
     r.skip(4);  // party key
@@ -438,12 +449,21 @@ std::optional<PartyRoster> read_party(std::span<const uint8_t> body) {
     if (!r.ok() || count > PacketParser::kMaxPartyMembers) return std::nullopt;
 
     // Each member's tail varies in length, so each name is found rather than
-    // counted to: the next length-prefixed name at least a prefix past the last.
+    // counted to: the next length-prefixed name at least a prefix past the last. One
+    // who left keeps a slot in the count until another takes it.
     PartyRoster roster;
     size_t cursor = r.pos();
+    size_t vacant = 0;
     for (uint64_t m = 0; m < count; ++m) {
         bool found = false;
-        for (size_t at = cursor + kPartyMemberPrefix; at < body.size(); ++at) {
+        for (size_t start = cursor; start + kPartyMemberPrefix < body.size(); ++start) {
+            if (vacant_slot(body, start, count)) {
+                ++vacant;
+                cursor = start + 2 + kPartyVacantZeros;
+                found = true;
+                break;
+            }
+            const size_t at = start + kPartyMemberPrefix;
             const uint8_t len = body[at];
             if (len == 0 || at + 1 + len > body.size()) continue;
             const std::string name(body.begin() + static_cast<std::ptrdiff_t>(at + 1),
@@ -456,7 +476,7 @@ std::optional<PartyRoster> read_party(std::span<const uint8_t> body) {
         }
         if (!found) break;
     }
-    if (roster.members.size() != count) return std::nullopt;
+    if (roster.members.size() + vacant != count) return std::nullopt;
     return roster;
 }
 

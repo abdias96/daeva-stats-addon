@@ -200,6 +200,41 @@ TEST_CASE(Vitals, ThePartysRecords) {
     TEST_ASSERT_NEAR(s.party[0].hp.fraction().value_or(-1.0f), 0.5f, 1e-4f);
 }
 
+// A hit on the local player comes as anyone's does, without their own list.
+TEST_CASE(Vitals, OwnHpFollowsHitsAndDeath) {
+    Fixture f;
+    proto::RemainingHp v;
+    v.id = kMe;
+    v.self = true;
+    v.own_hp = 8'000;
+    v.own_max_hp = 10'000;
+    f.send(v, kStart + kS);
+    f.hp(kMe, 2'500, kStart + 2 * kS);
+    TEST_ASSERT_NEAR(f.t.snapshot(kStart + 2 * kS).hp.fraction().value_or(-1.0f), 0.25f, 1e-4f);
+    f.hp(kMe, 0, kStart + 3 * kS);
+    TEST_ASSERT_NEAR(f.t.snapshot(kStart + 3 * kS).hp.fraction().value_or(-1.0f), 0.0f, 1e-4f);
+}
+
+TEST_CASE(Vitals, OneWhoLeftThePartyOutOfViewGoes) {
+    Fixture f;
+    proto::Identity lumiel;
+    lumiel.id = 501;
+    lumiel.name = "Lumiel";
+    f.send(lumiel, kStart);
+    f.send(proto::PartyVitals{501, 4'000, 8'000, 100, 200}, kStart + kS);
+    f.send(proto::LeftView{501}, kStart + 2 * kS);
+    proto::PartyRoster roster;
+    roster.members = {{"Ariel"}, {"Lumiel"}};
+    f.send(roster, kStart + 3 * kS);
+    VitalsSnapshot s = f.t.snapshot(kStart + 3 * kS);
+    TEST_ASSERT_EQ(s.party.size(), size_t{1});
+    TEST_ASSERT_EQ(s.party[0].name, std::string("Lumiel"));
+
+    roster.members = {{"Ariel"}, {"Zikel"}};
+    f.send(roster, kStart + 4 * kS);
+    TEST_ASSERT(f.t.snapshot(kStart + 4 * kS).party.empty());
+}
+
 // --- The wire ---
 
 namespace {

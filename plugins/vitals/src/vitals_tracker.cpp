@@ -81,6 +81,20 @@ void VitalsTracker::follow(const game::BookChange& change, EntityId named, Micro
     }
 }
 
+void VitalsTracker::name_member(EntityId id, Member& member) const {
+    const game::MapPlayer* player = m_book.find(id);
+    if (player == nullptr || player->name.empty()) return;
+    member.name = player->name;
+    if (player->cls != game::AionClass::Unknown) member.cls = player->cls;
+}
+
+void VitalsTracker::check_party() {
+    std::erase_if(m_party, [this](auto& entry) {
+        name_member(entry.first, entry.second);
+        return !entry.second.name.empty() && !m_book.in_party(entry.second.name);
+    });
+}
+
 void VitalsTracker::place_local(const proto::Point& at, Micros ts) {
     m_local_at = at;
     m_local_at_ts = ts;
@@ -146,6 +160,11 @@ void VitalsTracker::on_values(const proto::RemainingHp& v, uint32_t connection, 
         if (v.has_max_hp) m_hp.max = v.max_hp;
         return;
     }
+    if (v.id != 0 && v.id == m_book.local()) {
+        if (v.has_hp) m_hp.current = v.hp;
+        if (v.has_max_hp) m_hp.max = v.max_hp;
+        return;
+    }
     Gauge* gauge = nullptr;
     if (m_book.contains(v.id)) {
         gauge = &m_player_hp[v.id];
@@ -179,6 +198,7 @@ void VitalsTracker::on_event(const proto::ParsedEvent& event) {
             if constexpr (std::is_same_v<T, proto::Identity>) {
                 const game::BookChange change = m_book.on_identity(e, connection, ts);
                 follow(change, e.id, ts);
+                if (const auto it = m_party.find(e.id); it != m_party.end()) name_member(it->first, it->second);
                 if (change.ignored || !e.own) return;
                 if (!e.name.empty() && e.name != m_local_name) {
                     // Another character's figures. The first named keeps what came
@@ -193,10 +213,7 @@ void VitalsTracker::on_event(const proto::ParsedEvent& event) {
                 follow(m_book.on_map_load(e, connection, ts), 0, ts);
             } else if constexpr (std::is_same_v<T, proto::PartyRoster>) {
                 m_book.on_party(e);
-                std::erase_if(m_party, [this](const auto& entry) {
-                    const game::MapPlayer* player = m_book.find(entry.first);
-                    return player != nullptr && !m_book.in_party(player->name);
-                });
+                check_party();
                 if (e.members.empty()) m_party.clear();
             } else if constexpr (std::is_same_v<T, proto::LeftView>) {
                 const bool current = m_book.current(connection);
@@ -259,6 +276,7 @@ void VitalsTracker::on_event(const proto::ParsedEvent& event) {
                     if (e.id == m_book.local()) return;
                     if (!m_party.contains(e.id) && m_party.size() >= kMaxParty) return;
                     Member& member = m_party[e.id];
+                    name_member(e.id, member);
                     member.hp = {e.hp, e.max_hp};
                     member.mp = {e.mp, e.max_mp};
                 }
@@ -307,10 +325,10 @@ VitalsSnapshot VitalsTracker::snapshot(Micros now) const {
     for (const auto& [id, member] : m_party) {
         PartyRow row;
         row.id = id;
-        if (const game::MapPlayer* player = m_book.find(id)) {
-            row.name = player->name;
-            row.cls = player->cls;
-        }
+        Member named = member;
+        name_member(id, named);
+        row.name = std::move(named.name);
+        row.cls = named.cls;
         row.hp = member.hp;
         row.mp = member.mp;
         row.targeted_by = count_on(id);

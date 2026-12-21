@@ -27,7 +27,14 @@ read). It uses the protocol and game layers, never another plugin.
 - **The game's shop is cards** titled "Pet: Klaw", cut with "..." past some ten letters.
 - **Elsewhere a name alone is not a row:** `find_shop_rows` needs "soul" or "alma" by it, or three
   names lined up. The chat has the same names.
-- **No picture leaves memory.** The log gets lines with "soul" or "pet:" only.
+- **The recognition levels slanted text** and gives places in the levelled picture. The
+  cards stand like a slant, at some scales only: `turn_back` undoes it, or a card is
+  another one at each reading. `tools/shop_sizes` counts the blinks; there are to be none.
+- **`ShopPage` is what is on the shop between readings.** A dialog hides the counts under
+  it without forgetting the page. Do not hide by cutting the kept rows: they come back a
+  few at a time.
+- **No picture leaves memory.** The log gets the cards' titles and, with the shop in view,
+  the few words of a dialog. Never the chat: it names players.
 
 ## Data
 

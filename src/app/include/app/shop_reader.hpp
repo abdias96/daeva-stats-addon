@@ -39,6 +39,17 @@ struct ShopMatch {
 };
 
 /**
+ * @brief Puts the words of a picture `width` by `height` back where they are on it.
+ *
+ * Windows' recognition levels the text it takes for slanted, and gives the words' places
+ * in the levelled picture, turned about its middle. The shop's cards stand each a little
+ * lower than the next, and it takes them for slanted text at one scale and not at another:
+ * the same card was seen up to a hundred pixels away, as a different one, and blinked.
+ * @param angle What the recognition reports as TextAngle: degrees, clockwise.
+ */
+void turn_back(std::span<TextLine> lines, float angle, float width, float height);
+
+/**
  * @brief The pets a soul shop lists, from the text read off the game's window.
  *
  * Found by their names, in English or Spanish. The game's shop shows cards titled
@@ -65,11 +76,38 @@ struct ShopMatch {
  * The lines of a few words that say "Purchase", "Buy", "Quantity", "Cancel" or "Confirm"
  * ("Comprar", "Cantidad", "Cancelar", "Confirmar"), joined in one rectangle; w 0 if there
  * are none. A word on three lines or more is the page's own, a button on each card, and
- * is left out.
+ * is left out, as is a notice ("Purchase complete"), which every purchase shows. Of words
+ * far apart, the group that says most is the dialog: joined, they would cross the page.
  */
 [[nodiscard]] TextRect find_shop_dialog(std::span<const TextLine> lines);
 
 /// `rows` without the cards whose count would be drawn on `dialog` (none when its w is 0).
 [[nodiscard]] std::vector<ShopMatch> clear_of(std::vector<ShopMatch> rows, const TextRect& dialog);
+
+/**
+ * @brief The shop's page from one reading to the next: which cards get a count now.
+ *
+ * A dialog takes the counts under it off the screen, not out of memory: the page is kept
+ * as it was when the dialog opened, and is back whole at the first card read once it
+ * closes. Read afresh, its cards would come back a few at a time.
+ */
+class ShopPage {
+public:
+    /// The rows to show, after a reading of the screen gave `next` and `dialog` (w 0: none).
+    const std::vector<ShopMatch>& read(std::vector<ShopMatch> next, const TextRect& dialog);
+    void clear();
+    /// Whether a dialog is over some of the cards.
+    [[nodiscard]] bool dialog_open() const noexcept { return m_dialog.w > 0.0f; }
+
+private:
+    std::vector<ShopMatch> m_shown;
+    /// The page as the dialog found it.
+    std::vector<ShopMatch> m_page;
+    TextRect m_dialog;
+    /// Readings in a row without the dialog's words, while it was taken for open.
+    uint16_t m_dialog_unread{0};
+    /// Readings in a row with no card, under the dialog.
+    uint16_t m_no_card{0};
+};
 
 } // namespace aion2::app

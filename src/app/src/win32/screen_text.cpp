@@ -100,7 +100,9 @@ bool take_picture(const RECT& area, const std::vector<RECT>& covered, int max_si
     return ok;
 }
 
-/// Logs each line that speaks of souls or pets once, and how many rows came of the picture.
+/// Logs once each card's title, and the few words of a dialog while the shop is in view, with
+/// how many rows came of the picture. Not the chat nor the world: they used up the log's
+/// room before the shop was opened, and the chat names players.
 void log_lines(const std::vector<TextLine>& lines, size_t rows, std::set<std::string>& logged) {
     for (const TextLine& line : lines) {
         std::string text;
@@ -108,14 +110,12 @@ void log_lines(const std::vector<TextLine>& lines, size_t rows, std::set<std::st
         std::string lower = text;
         std::transform(lower.begin(), lower.end(), lower.begin(),
                        [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; });
-        if (lower.find("soul") == std::string::npos && lower.find("alma") == std::string::npos &&
-            lower.find("pet:") == std::string::npos && lower.find("mascota:") == std::string::npos &&
-            (line.size() > 3 ||
-             (lower.find("buy") == std::string::npos && lower.find("purchase") == std::string::npos &&
-              lower.find("compra") == std::string::npos && lower.find("cancel") == std::string::npos &&
-              lower.find("quantity") == std::string::npos && lower.find("cantidad") == std::string::npos))) {
-            continue;
-        }
+        const auto has = [&](const char* word) { return lower.find(word) != std::string::npos; };
+        const bool title = lower.starts_with("pet:") || lower.starts_with("mascota:");
+        const bool dialog = rows > 0 && line.size() <= 3 &&
+                            (has("buy") || has("purchase") || has("compra") || has("cancel") || has("confirm") ||
+                             has("quantity") || has("cantidad") || has("adquirir"));
+        if (!title && !dialog) continue;
         if (logged.size() >= kMaxLogged || !logged.insert(text).second) continue;
         os::Logger::info("Soul shop: read \"" + text + "\" (" + std::to_string(rows) + " rows in view)");
     }
@@ -142,7 +142,10 @@ void ScreenText::watch(HWND game, std::vector<RECT> covered, std::vector<RECT> o
     m_game = game;
     m_covered = std::move(covered);
     m_own = std::move(own);
-    if (game == nullptr) m_reading.rows.clear();
+    if (game == nullptr) {
+        m_reading.rows.clear();
+        m_page.clear();
+    }
     if (changed) m_wake.notify_all();
 }
 
@@ -217,16 +220,15 @@ void ScreenText::run() {
             lock.lock();
             // Asked to stop meanwhile: what was read is of a window no longer in front.
             if (m_game != game) continue;
-            const bool shop_before = !m_reading.rows.empty();
-            if (EqualRect(&next.area, &m_reading.area)) {
-                next.rows = keep_unread_cards(m_reading.rows, std::move(next.rows));
-            }
-            // A dialog to buy a pet over the cards: their counts would be drawn over it.
-            next.rows = clear_of(std::move(next.rows), dialog);
-            const bool dialog_open = dialog.w > 0.0f && shop_before;
-            if (dialog_open != m_dialog_open) {
-                m_dialog_open = dialog_open;
-                os::Logger::info(dialog_open ? "Soul shop: a dialog is open over it" : "Soul shop: the dialog closed");
+            if (!EqualRect(&next.area, &m_reading.area)) m_page.clear();
+            const bool dialog_before = m_page.dialog_open();
+            next.rows = m_page.read(std::move(next.rows), dialog);
+            const bool dialog_open = m_page.dialog_open();
+            if (dialog_open != dialog_before) {
+                os::Logger::info(dialog_open ? "Soul shop: a dialog is open over it, " + std::to_string(next.rows.size()) +
+                                                   " cards clear of it"
+                                             : "Soul shop: the dialog closed, " + std::to_string(next.rows.size()) +
+                                                   " cards back");
             }
             const auto pause = next.rows.empty() && !dialog_open ? kIdle : kShop;
             m_reading = std::move(next);

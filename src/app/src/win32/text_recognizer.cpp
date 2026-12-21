@@ -51,8 +51,13 @@ struct OcrLineAbi : IInspectable {
     virtual HRESULT STDMETHODCALLTYPE get_Text(HSTRING* value) = 0;
 };
 
+struct DoubleReferenceAbi : IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE get_Value(double* value) = 0;
+};
+
 struct OcrResultAbi : IInspectable {
     virtual HRESULT STDMETHODCALLTYPE get_Lines(VectorViewAbi<OcrLineAbi>** value) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_TextAngle(DoubleReferenceAbi** value) = 0;
 };
 
 struct OcrOperationAbi : IInspectable {
@@ -255,6 +260,12 @@ bool TextRecognizer::read(std::span<const uint8_t> gray, int width, int height, 
             WindowsDeleteString(name);
         }
         if (!text.empty()) lines.push_back(std::move(text));
+    }
+    // No angle when the text was taken for level.
+    ComPtr<DoubleReferenceAbi> turned;
+    double angle = 0.0;
+    if (SUCCEEDED(result->get_TextAngle(turned.GetAddressOf())) && turned && SUCCEEDED(turned->get_Value(&angle))) {
+        turn_back(lines, static_cast<float>(angle), static_cast<float>(width), static_cast<float>(height));
     }
     return true;
 }

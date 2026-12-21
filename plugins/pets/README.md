@@ -20,6 +20,8 @@ on each card of the shop its souls and how many are left for MAX ("67/75  8 left
 - Names are read in English and Spanish. A name misread is left without a count.
 - The shop cuts long names short ("Pet: Drana Muta..."). When that may be two pets, the
   card gets both counts ("57/75 or MAX"); when it may be more, none.
+- While the game's window to buy a pet is open, the counts under it step aside. They are
+  back as it closes.
 - A card under one of the meter's overlays is not read. Move the overlay off the shop.
 
 ## The page

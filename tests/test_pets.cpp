@@ -7,6 +7,7 @@
 #include "pets/pet_store.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <initializer_list>
 #include <string>
 #include <utility>
@@ -334,6 +335,107 @@ TEST_CASE(ShopReader, AButtonOnEachCardIsNoDialog) {
     };
     TEST_ASSERT(app::find_shop_dialog(lines).w == 0.0f);
     TEST_ASSERT_EQ(app::clear_of(app::find_shop_rows(lines), app::find_shop_dialog(lines)).size(), size_t{3});
+}
+
+TEST_CASE(ShopReader, WordsOfALevelledPictureGoBackToTheirPlace) {
+    // Read on a picture 2560x1600 by Windows' recognition: the card at 560,182 came at 486,274.
+    std::vector<app::TextLine> lines{line({"Klaw"}, 0, 0)};
+    app::TextRect& r = lines[0][0].rect;
+    r = {486.0f - 40.0f, 274.0f - 10.0f, 80.0f, 20.0f};
+    app::turn_back(lines, 6.75f, 2560.0f, 1600.0f);
+    TEST_ASSERT(std::fabs(r.x + 40.0f - 560.0f) < 8.0f);
+    TEST_ASSERT(std::fabs(r.y + 10.0f - 182.0f) < 8.0f);
+    TEST_ASSERT(r.w == 80.0f && r.h == 20.0f);
+}
+
+TEST_CASE(ShopReader, TheGamesNoticesAreNoDialog) {
+    // Each purchase shows one, wherever it falls; the shop has its purchase log's button.
+    for (const auto& notice : {line({"Compra", "completada."}, 100, 160), line({"Compra", "no", "disponible"}, 100, 160),
+                               line({"Purchase", "complete."}, 100, 160), line({"Registrar", "compra"}, 100, 160)}) {
+        const std::vector<app::TextLine> lines{line({"Mascota:", "Klaw"}, 100, 100), notice};
+        TEST_ASSERT(app::find_shop_dialog(lines).w == 0.0f);
+    }
+}
+
+TEST_CASE(ShopReader, WordsFarApartAreNotOneDialog) {
+    // A key's prompt at the bottom and a word at the top: joined, they would cross the page.
+    const std::vector<app::TextLine> lines{line({"F", "Cancelar"}, 1200, 1300), line({"Comprar"}, 60, 40)};
+    TEST_ASSERT(app::find_shop_dialog(lines).h < 100.0f);
+}
+
+namespace {
+
+const std::vector<app::ShopMatch> kPage{{1005, {100, 100, 76, 14}, 0, true},
+                                        {1006, {400, 100, 90, 14}, 0, true},
+                                        {1008, {700, 100, 94, 14}, 0, true}};
+constexpr app::TextRect kOverAll{50, 50, 900, 300};
+constexpr app::TextRect kOverOne{380, 90, 120, 200};
+
+} // namespace
+
+TEST_CASE(ShopPage, TheCardsUnderADialogComeBackAsItCloses) {
+    app::ShopPage page;
+    TEST_ASSERT_EQ(page.read(kPage, {}).size(), size_t{3});
+    // It covers them all for a while, its own line naming the pet.
+    const app::ShopMatch named{1013, {300, 200, 80, 14}, 0, true};
+    for (int i = 0; i < 20; ++i) {
+        TEST_ASSERT(page.read({named}, kOverAll).empty());
+        TEST_ASSERT(page.dialog_open());
+    }
+    // Gone, and only one of the three is read at first: all three are back.
+    TEST_ASSERT_EQ(page.read({kPage[1]}, {}).size(), size_t{3});
+    TEST_ASSERT(!page.dialog_open());
+}
+
+TEST_CASE(ShopPage, OnlyTheCardsUnderTheDialogStepAside) {
+    app::ShopPage page;
+    (void)page.read(kPage, {});
+    TEST_ASSERT_EQ(page.read({kPage[0], kPage[2]}, kOverOne).size(), size_t{2});
+    TEST_ASSERT_EQ(page.read(kPage, {}).size(), size_t{3});
+}
+
+TEST_CASE(ShopPage, ADialogsWordsMissedOnceDoNotCloseIt) {
+    app::ShopPage page;
+    (void)page.read(kPage, {});
+    (void)page.read({kPage[0], kPage[2]}, kOverOne);
+    TEST_ASSERT_EQ(page.read({kPage[0], kPage[2]}, {}).size(), size_t{2});
+    TEST_ASSERT(page.dialog_open());
+    // Missed again and again, it is closed.
+    (void)page.read({kPage[0], kPage[2]}, {});
+    TEST_ASSERT_EQ(page.read({kPage[0], kPage[2]}, {}).size(), size_t{3});
+    TEST_ASSERT(!page.dialog_open());
+}
+
+TEST_CASE(ShopPage, AnotherPageUnderADialogIsNotTheOldOne) {
+    app::ShopPage page;
+    (void)page.read(kPage, {});
+    (void)page.read({}, kOverAll);
+    const app::ShopMatch other{1013, {100, 100, 76, 14}, 0, true};
+    std::vector<app::ShopMatch> rows;
+    for (int i = 0; i < 4; ++i) rows = page.read({other}, {});
+    TEST_ASSERT_EQ(rows.size(), size_t{1});
+    TEST_ASSERT_EQ(rows[0].pet_id, 1013u);
+}
+
+TEST_CASE(ShopPage, TheShopClosedWithItsDialogLeavesNothing) {
+    app::ShopPage page;
+    (void)page.read(kPage, {});
+    (void)page.read({}, kOverAll);
+    for (int i = 0; i < 5; ++i) TEST_ASSERT(page.read({}, {}).empty());
+    TEST_ASSERT(!page.dialog_open());
+    // Nor does a word of another window hold the page for ever.
+    (void)page.read(kPage, {});
+    for (int i = 0; i < 200; ++i) (void)page.read({}, kOverAll);
+    TEST_ASSERT(!page.dialog_open());
+}
+
+TEST_CASE(ShopPage, ADialogOverNoCardIsNone) {
+    app::ShopPage page;
+    TEST_ASSERT(page.read({}, kOverAll).empty());
+    TEST_ASSERT(!page.dialog_open());
+    (void)page.read(kPage, {});
+    TEST_ASSERT_EQ(page.read(kPage, {1500, 900, 80, 30}).size(), size_t{3});
+    TEST_ASSERT(!page.dialog_open());
 }
 
 TEST_CASE(ShopReader, DropsACardTwoReadingsDisagreeOn) {

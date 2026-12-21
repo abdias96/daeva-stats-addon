@@ -112,7 +112,7 @@ struct Card {
 };
 
 struct Tally {
-    int cards{0}, right{0}, unread{0}, wrong{0}, nameless{0};
+    int cards{0}, right{0}, unread{0}, wrong{0}, nameless{0}, blinks{0};
 };
 
 } // namespace
@@ -177,6 +177,7 @@ int main(int argc, char** argv) {
                     GdiFlush();
 
                     std::vector<ShopMatch> rows;
+                    std::array<std::vector<ShopMatch>, 3> reads;
                     for (size_t turn = 0; turn < 3; ++turn) {
                         const float scale = app::win32::picture_scale(size.w, size.h, recognizer.max_side(), turn);
                         const int w = static_cast<int>(static_cast<float>(size.w) * scale);
@@ -200,7 +201,16 @@ int main(int argc, char** argv) {
                         }
                         std::vector<ShopMatch> read = app::find_shop_rows(lines);
                         for (ShopMatch& m : read) m.rect = {m.rect.x / scale, m.rect.y / scale, m.rect.w / scale, m.rect.h / scale};
+                        reads[turn] = read;
                         rows = app::keep_unread_cards(rows, std::move(read));
+                    }
+                    // The same page read on and on: a count that goes out is one that blinks.
+                    app::ShopPage shop;
+                    size_t most = 0;
+                    for (size_t turn = 0; turn < 12; ++turn) {
+                        const size_t shown = shop.read(reads[turn % 3], {}).size();
+                        most = std::max(most, shown);
+                        if (turn >= 3) tally.blinks += static_cast<int>(most - shown);
                     }
                     for (const Card& card : cards) {
                         ++tally.cards;
@@ -227,18 +237,19 @@ int main(int argc, char** argv) {
                     DeleteObject(font);
                     DeleteObject(small_font);
                 }
-                std::printf("%4dx%-4d interface %3d%% %s  right %3d/%-3d unread %2d  wrong %2d  cut too short %2d\n", size.w, size.h,
+                std::printf("%4dx%-4d interface %3d%% %s  right %3d/%-3d unread %2d  wrong %2d  cut too short %2d  blinks %d\n", size.w, size.h,
                             static_cast<int>(std::lround(ui * 100)), spanish ? "es" : "en", tally.right, tally.cards, tally.unread,
-                            tally.wrong, tally.nameless);
+                            tally.wrong, tally.nameless, tally.blinks);
                 std::fflush(stdout);
                 all.cards += tally.cards;
                 all.right += tally.right;
                 all.unread += tally.unread;
                 all.wrong += tally.wrong;
                 all.nameless += tally.nameless;
+                all.blinks += tally.blinks;
             }
         }
     }
-    std::printf("all: right %d/%d, unread %d, wrong %d, cut too short %d\n", all.right, all.cards, all.unread, all.wrong, all.nameless);
+    std::printf("all: right %d/%d, unread %d, wrong %d, cut too short %d, blinks %d\n", all.right, all.cards, all.unread, all.wrong, all.nameless, all.blinks);
     return all.wrong * 200 > all.cards || all.unread * 10 > all.cards ? 1 : 0;
 }

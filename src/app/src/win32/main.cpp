@@ -33,6 +33,7 @@
 #include "common/os/tray_icon.hpp"
 #include "game/map_names.hpp"
 
+#include <dwmapi.h>
 #include <shellapi.h>
 
 #include <algorithm>
@@ -53,6 +54,8 @@ using Clock = std::chrono::steady_clock;
 constexpr auto kVisibleFrame = std::chrono::milliseconds(33);
 constexpr auto kHiddenFrame = std::chrono::milliseconds(100);
 constexpr auto kHousekeeping = std::chrono::seconds(2);
+/// Between two looks at where the game's window is and what covers it.
+constexpr auto kGameViewEvery = std::chrono::milliseconds(200);
 /// How long an updated build waits for the one that installed it to exit.
 constexpr auto kRelaunchWait = std::chrono::seconds(15);
 
@@ -131,13 +134,52 @@ bool relaunch_for_capture(const CommandLine& cl) {
     return os::launch_elevated(exe, args);
 }
 
-/// The game's window when it is the one in front, or nullptr.
-HWND game_window_in_front(const std::vector<uint32_t>& game_pids) {
-    HWND fg = GetForegroundWindow();
-    if (fg == nullptr) return nullptr;
-    DWORD pid = 0;
-    GetWindowThreadProcessId(fg, &pid);
-    return std::find(game_pids.begin(), game_pids.end(), static_cast<uint32_t>(pid)) != game_pids.end() ? fg : nullptr;
+/// The game's window as it shows on the screen.
+struct GameView {
+    HWND window{nullptr}; ///< nullptr when it is closed, minimized or wholly covered.
+    std::vector<RECT> above; ///< The windows over it.
+};
+
+/// Finds the game's window whether or not it has the focus: with a gamepad, or through
+/// a stream, it is played while another window keeps it. See-through windows, as
+/// overlays are, do not count as over it.
+GameView find_game_view(const std::vector<uint32_t>& game_pids) {
+    constexpr int kMaxWindows = 2000; // the order may change while it is walked
+    GameView view;
+    if (game_pids.empty()) return view;
+    HWND hwnd = GetTopWindow(nullptr);
+    for (int i = 0; hwnd != nullptr && i < kMaxWindows; ++i, hwnd = GetWindow(hwnd, GW_HWNDNEXT)) {
+        RECT rect{};
+        if (!IsWindowVisible(hwnd) || IsIconic(hwnd) || !GetWindowRect(hwnd, &rect) || IsRectEmpty(&rect)) continue;
+        DWORD pid = 0;
+        GetWindowThreadProcessId(hwnd, &pid);
+        const bool games = std::find(game_pids.begin(), game_pids.end(), static_cast<uint32_t>(pid)) != game_pids.end();
+        if (!games) {
+            DWORD cloaked = 0;
+            if ((GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & (WS_EX_LAYERED | WS_EX_TRANSPARENT)) == 0 &&
+                (FAILED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) || cloaked == 0)) {
+                view.above.push_back(rect);
+            }
+            continue;
+        }
+        RECT client{};
+        POINT corner{0, 0};
+        if (!GetClientRect(hwnd, &client) || client.right < 320 || client.bottom < 200 || !ClientToScreen(hwnd, &corner)) {
+            continue;
+        }
+        OffsetRect(&client, corner.x, corner.y);
+        HRGN left = CreateRectRgnIndirect(&client);
+        for (const RECT& r : view.above) {
+            HRGN over = CreateRectRgnIndirect(&r);
+            CombineRgn(left, left, over, RGN_DIFF);
+            DeleteObject(over);
+        }
+        RECT box{};
+        if (GetRgnBox(left, &box) != NULLREGION) view.window = hwnd;
+        DeleteObject(left);
+        return view;
+    }
+    return view;
 }
 
 /// The part of the screen the shop's counts need: its rows, and room for the counts to
@@ -547,6 +589,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     };
     bool was_recording = false;
     auto last_housekeeping = Clock::now();
+    GameView game_view;
+    auto last_game_view = Clock::time_point{};
     app::EventAlerts event_alerts;
     // When the snapshot on view arrived: the aura bars count down from it.
     const pipeline::LiveSnapshot* aura_snapshot = nullptr;
@@ -888,11 +932,15 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         }
 
         if (have_shop) {
-            // Read only with something to say: the pets known, the game itself in front
-            // and no fight going on.
+            // Read only with something to say: the pets known, the game on the screen,
+            // with the focus or not, and no fight going on.
             const bool wanted = settings.plugins.pets && settings.pets.shop_counts && snapshot != nullptr &&
                                 snapshot->pets.known && !snapshot->fight.live;
-            const HWND game = wanted ? game_window_in_front(game_pids) : nullptr;
+            if (wanted && Clock::now() - last_game_view >= kGameViewEvery) {
+                last_game_view = Clock::now();
+                game_view = find_game_view(game_pids);
+            }
+            const HWND game = wanted ? game_view.window : nullptr;
             std::vector<RECT> covered;
             std::vector<RECT> own;
             if (game != nullptr) {
@@ -900,13 +948,20 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                      {&window, &aura_window, &ping_window, &power_window, &pvp_window, &vitals_window}) {
                     if (w->visible()) own.push_back(w->screen_rect());
                 }
+                covered = game_view.above;
                 if (pets_window.visible()) covered.push_back(pets_window.screen_rect());
                 // The counts too. Hiding their window from capture would also hide them
                 // from who plays through a stream (Sunshine, Moonlight, Steam Link).
                 if (shop_window.visible()) covered.insert(covered.end(), shop_labels.begin(), shop_labels.end());
             }
             shop_text.watch(game, std::move(covered), std::move(own));
-            const app::win32::ShopReading shop = shop_text.reading();
+            app::win32::ShopReading shop = shop_text.reading();
+            // No count over a window opened on top of the shop since it was read.
+            for (const RECT& r : game_view.above) {
+                shop.rows = app::clear_of(std::move(shop.rows),
+                                          {static_cast<float>(r.left - shop.area.left), static_cast<float>(r.top - shop.area.top),
+                                           static_cast<float>(r.right - r.left), static_cast<float>(r.bottom - r.top)});
+            }
             const bool shown = game != nullptr && !shop.rows.empty();
             if (shown) {
                 const RECT area = shop_labels_area(shop, shop_window.dpi_scale());

@@ -29,7 +29,8 @@ struct ShopReading {
  * It copies the window's picture from the screen, as a screenshot does, and has
  * Windows' own text recognition (Windows.Media.Ocr) read it. The picture stays in
  * memory until the next one. Nothing is read while it is not asked to: the main loop
- * asks only with the game in front, out of a fight, with the pets known.
+ * asks only with the game on the screen, with the focus or not, out of a fight, with the
+ * pets known.
  */
 class ScreenText {
 public:
@@ -39,7 +40,7 @@ public:
     ScreenText& operator=(const ScreenText&) = delete;
 
     /// The game's window to read, or nullptr to stop. `covered` are areas left out
-    /// of the picture: what the meter itself writes about pets. `own` are its other windows:
+    /// of the picture: other windows over the game, and what the meter itself writes about pets. `own` are its other windows:
     /// a card's title is read through them, but no list. Starts the thread when first needed.
     void watch(HWND game, std::vector<RECT> covered, std::vector<RECT> own);
     [[nodiscard]] ShopReading reading() const;

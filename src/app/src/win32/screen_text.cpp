@@ -30,6 +30,8 @@ constexpr std::array<float, 3> kSmallScales{1.75f, 1.25f, 2.0f};
 constexpr std::array<float, 3> kLargeScales{1.0f, 1.25f, 1.5f};
 /// Lines about souls or pets that go to the log, to see how the game words them.
 constexpr size_t kMaxLogged = 100;
+/// Times the shop's coming into view goes to the log.
+constexpr int kMaxSeenLogged = 50;
 
 /// A picture of a screen area: brightness bytes, `scale` times its size.
 struct Picture {
@@ -176,6 +178,8 @@ void ScreenText::run() {
         std::string error;
         std::set<std::string> logged;
         size_t turn = 0;
+        SIZE watched{};
+        int seen = 0;
         const bool ready = recognizer.create(error);
         if (!ready) {
             os::Logger::warn(error);
@@ -212,6 +216,12 @@ void ScreenText::run() {
                            std::any_of(own.begin(), own.end(), [&](const RECT& r) { return PtInRect(&r, middle) != 0; });
                 });
                 log_lines(lines, next.rows.size(), logged);
+                const SIZE size{next.area.right - next.area.left, next.area.bottom - next.area.top};
+                if (size.cx != watched.cx || size.cy != watched.cy) {
+                    watched = size;
+                    os::Logger::info("Soul shop: watching the game's window, " + std::to_string(size.cx) + "x" +
+                                     std::to_string(size.cy));
+                }
             } else if (!error.empty()) {
                 os::Logger::warn(error);
                 error.clear();
@@ -229,6 +239,10 @@ void ScreenText::run() {
                                                    " cards clear of it"
                                              : "Soul shop: the dialog closed, " + std::to_string(next.rows.size()) +
                                                    " cards back");
+            }
+            if (m_reading.rows.empty() && !next.rows.empty() && seen < kMaxSeenLogged) {
+                ++seen;
+                os::Logger::info("Soul shop: " + std::to_string(next.rows.size()) + " cards in view");
             }
             const auto pause = next.rows.empty() && !dialog_open ? kIdle : kShop;
             m_reading = std::move(next);

@@ -134,7 +134,7 @@ float picture_scale(int width, int height, int max_side, size_t turn) noexcept {
 
 ScreenText::~ScreenText() { stop(); }
 
-void ScreenText::watch(HWND game, std::vector<RECT> covered, std::vector<RECT> own) {
+void ScreenText::watch(HWND game, std::vector<RECT> covered, std::vector<RECT> own, bool cards_only) {
     const std::lock_guard lock(m_mutex);
     if (game != nullptr && !m_thread.joinable()) {
         m_stop = false;
@@ -144,6 +144,7 @@ void ScreenText::watch(HWND game, std::vector<RECT> covered, std::vector<RECT> o
     m_game = game;
     m_covered = std::move(covered);
     m_own = std::move(own);
+    m_cards_only = cards_only;
     if (game == nullptr) {
         m_reading.rows.clear();
         m_page.clear();
@@ -195,6 +196,7 @@ void ScreenText::run() {
             const HWND game = m_game;
             const std::vector<RECT> covered = m_covered;
             const std::vector<RECT> own = m_own;
+            const bool cards_only = m_cards_only;
             lock.unlock();
 
             ShopReading next;
@@ -213,7 +215,8 @@ void ScreenText::run() {
                     const POINT middle{next.area.left + static_cast<LONG>(row.rect.x + row.rect.w * 0.5f),
                                        next.area.top + static_cast<LONG>(row.rect.y + row.rect.h * 0.5f)};
                     return !row.card &&
-                           std::any_of(own.begin(), own.end(), [&](const RECT& r) { return PtInRect(&r, middle) != 0; });
+                           (cards_only || std::any_of(own.begin(), own.end(),
+                                                      [&](const RECT& r) { return PtInRect(&r, middle) != 0; }));
                 });
                 log_lines(lines, next.rows.size(), logged);
                 const SIZE size{next.area.right - next.area.left, next.area.bottom - next.area.top};

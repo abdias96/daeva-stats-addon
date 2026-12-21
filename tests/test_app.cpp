@@ -917,6 +917,22 @@ TEST_CASE(OverlayVisibility, VitalsFollowTheirPluginAndTheirOwnConditions) {
     TEST_ASSERT_FALSE(vitals_shown(s, now));
 }
 
+TEST_CASE(OverlayVisibility, TheSoulShopIsReadInAnyFightButNotABosses) {
+    AppSettings s;
+    OverlayConditions now;
+    TEST_ASSERT(shop_read(s, now));
+    now.fight_live = true;  // the character hunting on its own
+    TEST_ASSERT(shop_read(s, now));
+    now.boss_fight_live = true;
+    TEST_ASSERT_FALSE(shop_read(s, now));
+    now.boss_fight_live = false;
+    s.pets.shop_counts = false;
+    TEST_ASSERT_FALSE(shop_read(s, now));
+    s.pets.shop_counts = true;
+    s.plugins.pets = false;
+    TEST_ASSERT_FALSE(shop_read(s, now));
+}
+
 TEST_CASE(OverlayVisibility, PvpFollowsItsPluginAndItsOwnConditions) {
     AppSettings s;
     OverlayConditions now;

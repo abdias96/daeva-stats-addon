@@ -22,6 +22,7 @@ on each card of the shop its souls and how many are left for MAX ("67/75  8 left
   card gets both counts ("57/75 or MAX"); when it may be more, none.
 - While the game's window to buy a pet is open, the counts under it step aside. They are
   back as it closes.
+- The shop is read during a hunt too, but not while a boss fight is on.
 - A card under one of the meter's overlays is not read. Move the overlay off the shop.
 
 ## The page

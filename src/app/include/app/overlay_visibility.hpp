@@ -12,6 +12,8 @@ namespace aion2::app {
 struct OverlayConditions {
     /// The live fight is on.
     bool fight_live{false};
+    /// The live fight is against a boss (its npc table's mark, or its HP).
+    bool boss_fight_live{false};
     /// Since the last fight was last seen live, on the UI's own clock; a fight never
     /// seen counts as long ago.
     double seconds_since_fight{1e9};
@@ -90,5 +92,11 @@ inline constexpr double kIdleAfterSeconds = 5.0;
 /// Whether the vitals overlay shows now: the Vitals plugin's master switch first, then,
 /// while locked, its own three conditions.
 [[nodiscard]] bool vitals_shown(const AppSettings& settings, const OverlayConditions& now) noexcept;
+
+/// Whether the screen is read for the soul shop now: the Pets plugin and its
+/// shop_counts, and no boss fight, which the reading would only slow down. Any other
+/// fight does not stop it: the shop is opened while the character hunts on its own,
+/// when one fight runs into the next for hours.
+[[nodiscard]] bool shop_read(const AppSettings& settings, const OverlayConditions& now) noexcept;
 
 } // namespace aion2::app

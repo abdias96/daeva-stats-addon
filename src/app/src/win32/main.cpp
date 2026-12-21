@@ -743,6 +743,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         app::win32::OverlayWindow::set_snapping(settings.window.snap_overlays);
         app::OverlayConditions conditions;
         conditions.fight_live = snapshot != nullptr && snapshot->fight.live;
+        conditions.boss_fight_live = conditions.fight_live && snapshot->fight.boss.is_boss;
         if (conditions.fight_live) last_live = Clock::now();
         if (last_live) {
             conditions.seconds_since_fight = std::chrono::duration<double>(Clock::now() - *last_live).count();
@@ -933,9 +934,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
         if (have_shop) {
             // Read only with something to say: the pets known, the game on the screen,
-            // with the focus or not, and no fight going on.
-            const bool wanted = settings.plugins.pets && settings.pets.shop_counts && snapshot != nullptr &&
-                                snapshot->pets.known && !snapshot->fight.live;
+            // with the focus or not, and no boss fight going on.
+            const bool wanted = app::shop_read(settings, conditions) && snapshot != nullptr && snapshot->pets.known;
             if (wanted && Clock::now() - last_game_view >= kGameViewEvery) {
                 last_game_view = Clock::now();
                 game_view = find_game_view(game_pids);
@@ -954,7 +954,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 // from who plays through a stream (Sunshine, Moonlight, Steam Link).
                 if (shop_window.visible()) covered.insert(covered.end(), shop_labels.begin(), shop_labels.end());
             }
-            shop_text.watch(game, std::move(covered), std::move(own));
+            shop_text.watch(game, std::move(covered), std::move(own), conditions.fight_live);
             app::win32::ShopReading shop = shop_text.reading();
             // No count over a window opened on top of the shop since it was read.
             for (const RECT& r : game_view.above) {

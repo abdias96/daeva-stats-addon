@@ -29,8 +29,8 @@ struct ShopReading {
  * It copies the window's picture from the screen, as a screenshot does, and has
  * Windows' own text recognition (Windows.Media.Ocr) read it. The picture stays in
  * memory until the next one. Nothing is read while it is not asked to: the main loop
- * asks only with the game on the screen, with the focus or not, out of a fight, with the
- * pets known.
+ * asks only with the game on the screen, with the focus or not, out of a boss fight, with
+ * the pets known.
  */
 class ScreenText {
 public:
@@ -41,8 +41,9 @@ public:
 
     /// The game's window to read, or nullptr to stop. `covered` are areas left out
     /// of the picture: other windows over the game, and what the meter itself writes about pets. `own` are its other windows:
-    /// a card's title is read through them, but no list. Starts the thread when first needed.
-    void watch(HWND game, std::vector<RECT> covered, std::vector<RECT> own);
+    /// a card's title is read through them, but no list. `cards_only` leaves lists out too: in a
+    /// fight, names over the monsters could pass for one. Starts the thread when first needed.
+    void watch(HWND game, std::vector<RECT> covered, std::vector<RECT> own, bool cards_only);
     [[nodiscard]] ShopReading reading() const;
     /// Why nothing can be read, such as no recognition language installed. Empty while it works.
     [[nodiscard]] std::string error() const;
@@ -57,6 +58,7 @@ private:
     HWND m_game{nullptr};
     std::vector<RECT> m_covered;
     std::vector<RECT> m_own;
+    bool m_cards_only{false};
     ShopReading m_reading;
     /// The shop's cards from one reading to the next, and the dialog over them.
     ShopPage m_page;

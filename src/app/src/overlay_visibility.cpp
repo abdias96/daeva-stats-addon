@@ -83,4 +83,8 @@ bool vitals_shown(const AppSettings& settings, const OverlayConditions& now) noe
     return true;
 }
 
+bool shop_read(const AppSettings& settings, const OverlayConditions& now) noexcept {
+    return settings.plugins.pets && settings.pets.shop_counts && !now.boss_fight_live;
+}
+
 } // namespace aion2::app
